@@ -1,0 +1,223 @@
+"""Lógica de negocio de citas (CitaService.java).
+
+Reglas: 1) no fechas pasadas, 2) dentro del horario laboral, 3) sin solapamientos, 4) duración fija de 1 hora.
+"""
+from datetime import datetime, time, timedelta
+
+from django.conf import settings
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.db.models import Max, Q
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+
+from accounts.models import Cliente
+from core.exceptions import BusinessError
+from servicios.models import Servicio
+
+from .models import Cita, EstadoCita
+
+DIAS_VISIBLES = 2
+
+
+def _con_relaciones():
+    return Cita.objects.select_related("cliente__usuario", "servicio")
+
+
+def _limite():
+    return timezone.now() - timedelta(days=DIAS_VISIBLES)
+
+
+def _activas_q(limite):
+    """PENDIENTE y CONFIRMADA siempre; ATENDIDA y CANCELADA solo durante 2 días."""
+    return Q(estado__in=[EstadoCita.PENDIENTE, EstadoCita.CONFIRMADA]) | Q(
+        estado__in=[EstadoCita.ATENDIDA, EstadoCita.CANCELADA], fecha_entrada__gte=limite
+    )
+
+
+def _inicio_dia(fecha):
+    return datetime.combine(fecha, time.min) if fecha else None
+
+
+def _fin_dia(fecha):
+    return datetime.combine(fecha, time(23, 59, 59)) if fecha else None
+
+
+def _filtrar(qs, cliente_id, servicio_id, desde, hasta, estado, busqueda, buscar_cliente):
+    if cliente_id:
+        qs = qs.filter(cliente_id=cliente_id)
+    if servicio_id:
+        qs = qs.filter(servicio_id=servicio_id)
+    if desde:
+        qs = qs.filter(fecha_entrada__gte=_inicio_dia(desde))
+    if hasta:
+        qs = qs.filter(fecha_entrada__lte=_fin_dia(hasta))
+    if estado:
+        qs = qs.filter(estado=estado)
+    busqueda = (busqueda or "").strip()
+    if busqueda:
+        q = Q(servicio__nombre__icontains=busqueda)
+        if buscar_cliente:
+            q |= Q(cliente__usuario__name__icontains=busqueda) | Q(cliente__usuario__email__icontains=busqueda)
+        qs = qs.filter(q)
+    return qs.order_by("-fecha_entrada")
+
+
+# ── Consultas ───────────────────────────────────────────────────────
+def buscar_activas(cliente_id=None, servicio_id=None, desde=None, hasta=None, estado=None, busqueda="", usuario_id=None):
+    """Citas activas. Con `usuario_id` se limita a las de ese cliente (portal del cliente)."""
+    qs = _con_relaciones().filter(_activas_q(_limite()))
+    if usuario_id is not None:
+        qs = qs.filter(cliente__usuario_id=usuario_id)
+    return _filtrar(qs, cliente_id, servicio_id, desde, hasta, estado, busqueda, usuario_id is None)
+
+
+def buscar_historial(cliente_id=None, servicio_id=None, desde=None, hasta=None, estado=None, busqueda="", usuario_id=None):
+    """Historial: solo ATENDIDA/CANCELADA con más de 2 días."""
+    qs = _con_relaciones().filter(estado__in=[EstadoCita.ATENDIDA, EstadoCita.CANCELADA], fecha_entrada__lt=_limite())
+    if usuario_id is not None:
+        qs = qs.filter(cliente__usuario_id=usuario_id)
+    return _filtrar(qs, cliente_id, servicio_id, desde, hasta, estado, busqueda, usuario_id is None)
+
+
+def obtener(id_cita):
+    return get_object_or_404(_con_relaciones(), pk=id_cita)
+
+
+# ── Reglas de negocio ───────────────────────────────────────────────
+def calcular_fecha_salida(entrada):
+    return entrada + timedelta(hours=1)
+
+
+def buscar_solapamiento(entrada, salida, excluir_id=None):
+    """Devuelve la fecha desde la que hay disponibilidad (MAX fecha_salida de las citas que solapan) o None."""
+    qs = Cita.objects.filter(fecha_entrada__lt=salida, fecha_salida__gt=entrada)
+    if excluir_id is not None:
+        qs = qs.exclude(pk=excluir_id)
+    return qs.aggregate(m=Max("fecha_salida"))["m"]
+
+
+def validar_reglas_agenda(entrada, salida, excluir_id=None):
+    if entrada < timezone.now():
+        raise BusinessError("No es posible agendar una cita en una fecha pasada.")
+    apertura = time.fromisoformat(settings.HORARIO_APERTURA)
+    cierre = time.fromisoformat(settings.HORARIO_CIERRE)
+    if not (apertura <= entrada.time() <= cierre and apertura <= salida.time() <= cierre):
+        raise BusinessError(
+            f"Las citas solo pueden agendarse dentro del horario laboral ({settings.HORARIO_APERTURA} a {settings.HORARIO_CIERRE})."
+        )
+    disponible = buscar_solapamiento(entrada, salida, excluir_id)
+    if disponible:
+        raise BusinessError(f"Esta hora esta ocupada. Disponible desde: {disponible:%d/%m/%Y %H:%M}")
+
+
+def _bloquear_dia(entrada):
+    """Serializa agendamientos del mismo día (equivalente al aislamiento SERIALIZABLE de Java).
+    En MySQL/InnoDB el SELECT ... FOR UPDATE bloquea el rango; en SQLite se ignora."""
+    list(Cita.objects.select_for_update().filter(fecha_entrada__date=entrada.date()).values_list("pk", flat=True))
+
+
+def _servicio(id_servicio):
+    try:
+        return Servicio.objects.get(pk=id_servicio)
+    except Servicio.DoesNotExist:
+        raise BusinessError("Servicio no encontrado.")
+
+
+def _cliente(id_cliente):
+    try:
+        return Cliente.objects.get(pk=id_cliente)
+    except Cliente.DoesNotExist:
+        raise BusinessError("Cliente no encontrado.")
+
+
+# ── Crear / actualizar / eliminar ───────────────────────────────────
+@transaction.atomic
+def agendar(fecha_entrada, id_servicio, id_cliente, estado=None):
+    _bloquear_dia(fecha_entrada)
+    salida = calcular_fecha_salida(fecha_entrada)
+    validar_reglas_agenda(fecha_entrada, salida)
+    cliente, servicio = _cliente(id_cliente), _servicio(id_servicio)
+    return Cita.objects.create(
+        fecha_entrada=fecha_entrada, fecha_salida=salida,
+        estado=estado or EstadoCita.PENDIENTE, cliente=cliente, servicio=servicio,
+    )
+
+
+def agendar_como_cliente(fecha_entrada, id_servicio, usuario_id):
+    """El cliente nunca elige el estado (siempre PENDIENTE) y NO se envía correo al crear."""
+    cliente = Cliente.objects.filter(usuario_id=usuario_id).first()
+    if not cliente:
+        raise BusinessError("Cliente no encontrado.")
+    return agendar(fecha_entrada, id_servicio, cliente.pk, EstadoCita.PENDIENTE)
+
+
+def actualizar(id_cita, fecha_entrada, id_servicio, id_cliente, estado):
+    """Admin/empleado. Correo solo en transición hacia CONFIRMADA o CANCELADA."""
+    with transaction.atomic():
+        _bloquear_dia(fecha_entrada)
+        cita = obtener(id_cita)
+        anterior = cita.estado
+        salida = calcular_fecha_salida(fecha_entrada)
+        validar_reglas_agenda(fecha_entrada, salida, id_cita)
+        cita.fecha_entrada, cita.fecha_salida = fecha_entrada, salida
+        if id_servicio:
+            cita.servicio = _servicio(id_servicio)
+        if id_cliente:
+            cita.cliente = _cliente(id_cliente)
+        if estado:
+            cita.estado = estado
+        cita.save()
+    # El correo se envía fuera de la transacción: un fallo SMTP no debe revertir la cita.
+    from core import emails
+
+    if anterior != EstadoCita.CONFIRMADA and cita.estado == EstadoCita.CONFIRMADA:
+        emails.enviar_confirmacion_cita(cita)
+    if anterior != EstadoCita.CANCELADA and cita.estado == EstadoCita.CANCELADA:
+        emails.enviar_cancelacion_cita(cita)
+    return cita
+
+
+def validar_propietario(cita, usuario_id):
+    if usuario_id is None:
+        raise PermissionDenied("Usuario no autenticado.")
+    if not cita or not cita.cliente or not cita.cliente.usuario_id or cita.cliente.usuario_id != usuario_id:
+        raise PermissionDenied("No tienes permiso sobre esta cita.")
+
+
+@transaction.atomic
+def actualizar_como_cliente(id_cita, fecha_entrada, id_servicio, usuario_id):
+    """Tras editar, la cita vuelve a PENDIENTE para revisión. Sin correo."""
+    _bloquear_dia(fecha_entrada)
+    cita = obtener(id_cita)
+    validar_propietario(cita, usuario_id)
+    salida = calcular_fecha_salida(fecha_entrada)
+    validar_reglas_agenda(fecha_entrada, salida, id_cita)
+    cita.fecha_entrada, cita.fecha_salida = fecha_entrada, salida
+    cita.estado = EstadoCita.PENDIENTE
+    if id_servicio:
+        cita.servicio = _servicio(id_servicio)
+    cita.save()
+    return cita
+
+
+def eliminar(id_cita):
+    obtener(id_cita).delete()
+
+
+def cancelar_como_cliente(id_cita, usuario_id):
+    """PENDIENTE: sin restricción. CONFIRMADA: hasta 2 horas antes. ATENDIDA/CANCELADA: no se puede."""
+    cita = obtener(id_cita)
+    validar_propietario(cita, usuario_id)
+    if cita.estado == EstadoCita.CONFIRMADA:
+        if timezone.now() > cita.fecha_entrada - timedelta(hours=2):
+            raise BusinessError(
+                "Solo se puede cancelar una cita hasta 2 horas antes de la cita, cualquier duda contacte al 318 5377946.")
+    elif cita.estado != EstadoCita.PENDIENTE:
+        raise BusinessError("Esta cita no se puede cancelar.")
+    cita.estado = EstadoCita.CANCELADA
+    cita.save(update_fields=["estado"])
+    from core import emails
+
+    emails.enviar_cancelacion_cita(cita)
+    return cita

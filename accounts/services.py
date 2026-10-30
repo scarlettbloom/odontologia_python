@@ -1,0 +1,99 @@
+"""Lógica de negocio de usuarios: AuthService + UsuarioService de Spring."""
+from datetime import datetime, time
+
+from django.db import transaction
+from django.db.models import Q
+
+from citas.models import Cita
+from core.exceptions import BusinessError
+
+from .models import Cliente, EstadoUsuario, Rol, Usuario
+
+
+@transaction.atomic
+def registrar_cliente(nombre, apellido, email, telefono, password):
+    if Usuario.objects.filter(email__iexact=email).exists():
+        raise BusinessError("Ya existe una cuenta con ese correo.")
+    usuario = Usuario(name=f"{nombre} {apellido}".strip(), email=email, telefono=telefono, rol=Rol.CLIENTE)
+    usuario.set_password(password)
+    usuario.save()
+    Cliente.objects.create(usuario=usuario)
+    transaction.on_commit(lambda: _bienvenida(usuario))
+    return usuario
+
+
+def _bienvenida(usuario):
+    from core.emails import enviar_bienvenida
+
+    enviar_bienvenida(usuario.email, usuario.name)
+
+
+# ── Administración de usuarios ──────────────────────────────────────
+def buscar_con_filtros(search="", rol=None, estado=None, fecha_desde=None, fecha_hasta=None):
+    qs = Usuario.objects.all().order_by("-id")
+    search = (search or "").strip()
+    if search:
+        qs = qs.filter(Q(name__icontains=search) | Q(email__icontains=search) | Q(telefono__icontains=search))
+    if rol:
+        qs = qs.filter(rol=rol)
+    if estado:
+        qs = qs.filter(estado=estado)
+    if fecha_desde:
+        qs = qs.filter(created_at__gte=datetime.combine(fecha_desde, time.min))
+    if fecha_hasta:
+        qs = qs.filter(created_at__lte=datetime.combine(fecha_hasta, time(23, 59, 59)))
+    return qs
+
+
+@transaction.atomic
+def crear(nombre, email, telefono, rol, password):
+    if Usuario.objects.filter(email__iexact=email).exists():
+        raise BusinessError("Ya existe una cuenta con ese correo.")
+    if not password:
+        raise BusinessError("La contraseña es obligatoria.")
+    usuario = Usuario(name=nombre, email=email, telefono=telefono, rol=rol)
+    usuario.set_password(password)
+    usuario.save()
+    if rol == Rol.CLIENTE:
+        Cliente.objects.create(usuario=usuario)
+    return usuario
+
+
+@transaction.atomic
+def actualizar(id_usuario, nombre, email, telefono, rol, nueva_password=None):
+    usuario = Usuario.objects.get(pk=id_usuario)
+    if Usuario.objects.filter(email__iexact=email).exclude(pk=id_usuario).exists():
+        raise BusinessError("Ya existe otra cuenta con ese correo.")
+    usuario.name, usuario.email, usuario.telefono, usuario.rol = nombre, email, telefono, rol
+    if nueva_password and nueva_password.strip():
+        usuario.set_password(nueva_password)
+    usuario.save()
+    if rol == Rol.CLIENTE:
+        Cliente.objects.get_or_create(usuario=usuario)
+    return usuario
+
+
+@transaction.atomic
+def eliminar(id_usuario):
+    usuario = Usuario.objects.get(pk=id_usuario)
+    if usuario.rol == Rol.ADMINISTRADOR and Usuario.objects.filter(rol=Rol.ADMINISTRADOR).count() <= 1:
+        raise BusinessError("No se puede eliminar el único administrador del sistema.")
+    if usuario.rol == Rol.CLIENTE:
+        if Cita.objects.filter(cliente__usuario_id=id_usuario).exists():
+            raise BusinessError("No se puede eliminar el usuario porque tiene citas relacionadas.")
+        Cliente.objects.filter(usuario_id=id_usuario).delete()
+    usuario.delete()
+
+
+@transaction.atomic
+def toggle_estado(id_usuario, actor_id):
+    usuario = Usuario.objects.get(pk=id_usuario)
+    if actor_id == id_usuario and usuario.is_active:
+        raise BusinessError("No puedes desactivar tu propia cuenta.")
+    if usuario.is_active and usuario.rol == Rol.ADMINISTRADOR:
+        activos = Usuario.objects.filter(rol=Rol.ADMINISTRADOR).exclude(estado=EstadoUsuario.INACTIVO).count()
+        if activos <= 1:
+            raise BusinessError("No se puede desactivar el unico administrador activo del sistema.")
+    usuario.estado = EstadoUsuario.INACTIVO if usuario.is_active else EstadoUsuario.ACTIVO
+    usuario.save(update_fields=["estado", "updated_at"])
+    return usuario

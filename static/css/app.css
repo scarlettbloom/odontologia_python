@@ -1,0 +1,305 @@
+body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background-color: #f4f7fb;
+}
+
+.hero {
+    background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%);
+    color: #fff;
+    padding: 80px 0;
+}
+
+.card-servicio {
+    transition: transform .2s ease, box-shadow .2s ease;
+    border: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
+}
+
+.card-servicio:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .12);
+}
+
+
+/* =========================================================
+   ACCIONES DE LAS TABLAS
+   ========================================================= */
+
+.table-actions form {
+    display: inline-block;
+}
+
+.table-actions .btn {
+    margin-left: 0.15rem;
+}
+
+.table-actions .btn-outline-warning {
+    color: #d97706;
+    border-color: #d97706;
+}
+
+.table-actions .btn-outline-warning:hover {
+    color: #fff;
+    background-color: #d97706;
+}
+
+.table-actions .btn-outline-success:hover {
+    color: #fff;
+}
+
+
+/* =========================================================
+   ESTADOS DE CITAS
+   ========================================================= */
+
+.badge-estado-pendiente {
+    background-color: #ffc107;
+    color: #212529;
+}
+
+.badge-estado-confirmada {
+    background-color: #0dcaf0;
+    color: #212529;
+}
+
+.badge-estado-atendida {
+    background-color: #198754;
+}
+
+.badge-estado-cancelada {
+    background-color: #dc3545;
+}
+
+
+/* =========================================================
+   LOGIN
+   ========================================================= */
+
+.auth-card {
+    max-width: 450px;
+    margin: 60px auto;
+}
+
+
+/* =========================================================
+   TABLAS GENERALES
+   ========================================================= */
+
+.table {
+    width: 100%;
+}
+
+.table th,
+.table td {
+    padding: 0.75rem 0.5rem;
+    vertical-align: middle;
+}
+
+
+/* =========================================================
+   TABLA DE USUARIOS
+   ========================================================= */
+
+.tabla-usuarios {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+
+
+/* Ancho de cada columna */
+
+.tabla-usuarios th:nth-child(1),
+.tabla-usuarios td:nth-child(1) {
+    width: 4%;
+}
+
+.tabla-usuarios th:nth-child(2),
+.tabla-usuarios td:nth-child(2) {
+    width: 18%;
+}
+
+.tabla-usuarios th:nth-child(3),
+.tabla-usuarios td:nth-child(3) {
+    width: 25%;
+}
+
+.tabla-usuarios th:nth-child(4),
+.tabla-usuarios td:nth-child(4) {
+    width: 14%;
+}
+
+.tabla-usuarios th:nth-child(5),
+.tabla-usuarios td:nth-child(5) {
+    width: 12%;
+}
+
+.tabla-usuarios th:nth-child(6),
+.tabla-usuarios td:nth-child(6) {
+    width: 11%;
+}
+
+.tabla-usuarios th:nth-child(7),
+.tabla-usuarios td:nth-child(7) {
+    width: 16%;
+}
+
+
+/* Celdas de la tabla */
+
+.tabla-usuarios th,
+.tabla-usuarios td {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+
+/* Nombre */
+
+.tabla-usuarios td:nth-child(2) {
+    white-space: normal;
+}
+
+
+/* Correo */
+
+.tabla-usuarios td:nth-child(3) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+
+/* Teléfono */
+
+.tabla-usuarios td:nth-child(4) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+
+/* Rol y estado */
+
+.tabla-usuarios td:nth-child(5),
+.tabla-usuarios td:nth-child(6) {
+    white-space: nowrap;
+}
+
+
+/* Badges */
+
+.tabla-usuarios .badge {
+    display: inline-block;
+    white-space: nowrap;
+    max-width: 100%;
+}
+
+
+/* Acciones */
+
+.tabla-usuarios td:last-child {
+    white-space: nowrap;
+    text-align: right;
+}
+
+.tabla-usuarios .table-actions {
+    white-space: nowrap;
+}
+
+
+/* =========================================================
+   RESPONSIVE PARA LA TABLA
+   ========================================================= */
+
+.table-responsive {
+    width: 100%;
+    overflow-x: auto;
+}
+
+
+/* =========================================================
+   DESCRIPCIONES DE OTRAS TABLAS
+   ========================================================= */
+
+.table td:nth-child(4) {
+    white-space: normal;
+    word-wrap: break-word;
+}
+
+
+/* =========================================================
+   LOGO
+   ========================================================= */
+
+.logo {
+    border-radius: 50%;
+    border: 2px solid #ffffff;
+    width: 45px;
+    height: 45px;
+    margin-right: 10px;
+}
+
+
+/* =========================================================
+   IMÁGENES DE PRODUCTOS
+   ========================================================= */
+
+.producto-thumb {
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid #dee2e6;
+    background-color: #fff;
+}
+
+.producto-thumb-lg {
+    width: 120px;
+    height: 120px;
+}
+
+.producto-card-img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-top-left-radius: inherit;
+    border-top-right-radius: inherit;
+    background-color: #eef3f8;
+}
+
+
+/* =========================================================
+   NAVBAR
+   ========================================================= */
+
+.navbar .nav-link {
+    color: #ffffff;
+    padding: 8px 12px;
+    border-radius: 4px;
+    text-decoration: none;
+    transition: background-color 0.2s ease,
+        color 0.2s ease;
+}
+
+.navbar .nav-link:hover,
+.navbar .nav-link.active {
+    background-color: rgba(255, 255, 255, 0.15);
+    color: #ffffff !important;
+}
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 768px) {
+
+    .tabla-usuarios {
+        min-width: 850px;
+    }
+
+    .tabla-usuarios th,
+    .tabla-usuarios td {
+        padding: 0.65rem 0.5rem;
+    }
+}
+

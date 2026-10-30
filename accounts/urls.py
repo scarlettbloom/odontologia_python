@@ -1,0 +1,16 @@
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("login", views.login_view, name="login"),
+    path("register", views.register_view, name="register"),
+    path("logout", views.logout_view, name="logout"),
+    path("post-login", views.post_login, name="post_login"),
+    path("api/auth/login", views.api_login),
+    path("api/auth/registro", views.api_registro),
+    path("admin/usuarios", views.usuarios_index, name="usuarios"),
+    path("admin/usuarios/reporte/<str:formato>", views.usuarios_reporte),
+    path("admin/usuarios/<int:id_usuario>", views.usuario_detalle),
+    path("admin/usuarios/<int:id_usuario>/estado", views.usuario_estado),
+]

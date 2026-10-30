@@ -1,0 +1,347 @@
+/* =========================================================
+   RESET
+========================================================= */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+
+/* =========================================================
+   GENERAL
+========================================================= */
+body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background-color: #f4f7fb;
+    color: #212529;
+    line-height: 1.6;
+}
+
+
+/* =========================================================
+   CONTENEDOR
+========================================================= */
+.container {
+    max-width: 1110px;
+    margin: 0 auto;
+    padding: 0 15px;
+}
+
+
+/* =========================================================
+   HEADER / NAVBAR
+========================================================= */
+.back {
+    background-color: #0d6efd;
+    padding: 12px 0;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.12);
+}
+
+.menu {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+    min-height: 46px;
+}
+
+
+/* Logo */
+.logo {
+    border-radius: 50%;
+    border: 2px solid #ffffff;
+}
+
+
+/* =========================================================
+   NAVBAR
+========================================================= */
+.menu .navbar ul {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    list-style: none;
+}
+
+.menu .navbar ul li a {
+    display: block;
+    color: #ffffff;
+    padding: 8px 12px;
+    border-radius: 4px;
+    text-decoration: none;
+    font-size: 15px;
+    transition: background-color 0.2s ease,
+                color 0.2s ease;
+}
+
+.menu .navbar ul li a:hover,
+.menu .navbar ul li a.active {
+    background-color: rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+}
+
+
+/* =========================================================
+   MENÚ RESPONSIVE
+========================================================= */
+#menu {
+    display: none;
+}
+
+.menu-icono {
+    width: 28px;
+    filter: brightness(0) invert(1);
+}
+
+.menu label {
+    cursor: pointer;
+    display: none;
+}
+
+
+/* =========================================================
+   SECCIÓN INICIO
+========================================================= */
+.seccion-inicio {
+    max-width: 1110px;
+    margin: 0 auto;
+    padding: 35px 15px;
+}
+
+
+/* Tarjeta principal */
+.inicio-box {
+    background-color: #ffffff;
+    width: 100%;
+    padding: 30px;
+    border-radius: 6px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 30px;
+    align-items: center;
+
+    border: 1px solid #dee2e6;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+
+    transition: box-shadow 0.2s ease;
+}
+
+.inicio-box:hover {
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.10);
+}
+
+
+/* =========================================================
+   TEXTO DE INICIO
+========================================================= */
+.inicio-text h1 {
+    color: #212529;
+    font-size: 30px;
+    font-weight: 600;
+    margin-bottom: 15px;
+    line-height: 1.3;
+}
+
+.inicio-text p {
+    font-size: 17px;
+    color: #495057;
+    line-height: 1.7;
+    text-align: left;
+
+    background-color: #f8f9fa;
+    padding: 15px;
+    border-radius: 4px;
+    border-left: 4px solid #0d6efd;
+}
+
+
+/* =========================================================
+   IMAGEN
+========================================================= */
+.inicio-img {
+    display: block;
+    width: 100%;
+    max-height: 380px;
+    object-fit: cover;
+
+    border-radius: 5px;
+    border: 1px solid #dee2e6;
+
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.10);
+}
+
+.inicio-img:hover {
+    transform: none;
+}
+
+
+/* =========================================================
+   MAPA
+========================================================= */
+.mapa {
+    background-color: #ffffff;
+    width: 100%;
+    max-width: 700px;
+
+    margin: 30px auto;
+    padding: 20px;
+
+    border-radius: 6px;
+    border: 1px solid #dee2e6;
+
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+
+/* =========================================================
+   FOOTER
+========================================================= */
+footer {
+    background-color: #0d6efd;
+    color: #ffffff;
+    margin-top: 40px;
+
+    box-shadow: 0 -2px 5px rgba(0, 0, 0, 0.10);
+}
+
+.footer-container {
+    max-width: 1110px;
+    margin: 0 auto;
+
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+
+    gap: 25px;
+    padding: 30px 15px;
+
+    text-align: center;
+}
+
+.footer-col h4 {
+    font-size: 17px;
+    font-weight: 600;
+    margin-bottom: 10px;
+    color: #ffffff;
+}
+
+.footer-col p {
+    font-size: 14px;
+    color: #e9f2ff;
+    margin: 5px 0;
+}
+
+
+/* Parte inferior del footer */
+.footer-bottom {
+    background-color: rgba(0, 0, 0, 0.12);
+
+    text-align: center;
+    padding: 12px;
+
+    font-size: 13px;
+    color: #e9ecef;
+}
+
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+@media (max-width: 991px) {
+
+    .menu label {
+        display: block;
+    }
+
+    .menu .navbar {
+        position: absolute;
+
+        top: 58px;
+        left: 0;
+        right: 0;
+
+        background-color: #0d6efd;
+
+        display: none;
+        padding: 10px 0;
+
+        z-index: 1000;
+
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+    }
+
+    .menu .navbar ul {
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .menu .navbar ul li {
+        width: 100%;
+        text-align: center;
+    }
+
+    .menu .navbar ul li a {
+        border-radius: 0;
+        padding: 10px;
+    }
+
+    #menu:checked ~ .navbar {
+        display: block;
+    }
+
+    .inicio-box {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+@media (max-width: 768px) {
+
+    .seccion-inicio {
+        padding: 25px 15px;
+    }
+
+    .inicio-box {
+        padding: 20px;
+        gap: 20px;
+    }
+
+    .inicio-text h1 {
+        font-size: 26px;
+        text-align: center;
+    }
+
+    .inicio-text p {
+        font-size: 16px;
+    }
+
+    .inicio-img {
+        max-height: 300px;
+    }
+
+    .mapa {
+        margin: 20px auto;
+        padding: 15px;
+    }
+
+    .footer-container {
+        grid-template-columns: 1fr;
+        padding: 25px 15px;
+    }
+}
+
+
+@media (max-width: 480px) {
+
+    .inicio-text h1 {
+        font-size: 23px;
+    }
+
+    .inicio-text p {
+        font-size: 15px;
+    }
+
+    .inicio-box {
+        padding: 15px;
+    }
+}

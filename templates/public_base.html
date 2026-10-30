@@ -1,0 +1,31 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Dr. Wilson Montenegro{% endblock %}</title>
+<script>window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });</script>
+{% block css %}<link rel="stylesheet" href="{% static 'css/estilos-index.css' %}">{% endblock %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+</head><body>
+<header><div class="back"><div class="menu container">
+  <img src="{% static 'img/WILSON.png' %}" width="50" height="50" class="logo" alt="Logo de Dr. Wilson Montenegro">
+  <input type="checkbox" id="menu"><label for="menu"><img src="{% static 'img/menu.png' %}" class="menu-icono" alt="Abrir menú"></label>
+  <nav class="navbar"><ul>
+    <li><a href="/" {% if request.path == '/' %}class="active"{% endif %}>Inicio</a></li>
+    <li><a href="/mision" {% if request.path == '/mision' %}class="active"{% endif %}>Misión</a></li>
+    <li><a href="/vision" {% if request.path == '/vision' %}class="active"{% endif %}>Visión</a></li>
+    <li><a href="/objetivos" {% if request.path == '/objetivos' %}class="active"{% endif %}>Objetivos estratégicos</a></li>
+    <li><a href="/servicios-publicos" {% if request.path == '/servicios-publicos' %}class="active"{% endif %}>Servicios</a></li>
+    <li><a href="/register" {% if request.path == '/register' %}class="active"{% endif %}>Registrarse</a></li>
+    <li><a href="/login" {% if request.path == '/login' %}class="active"{% endif %}>Iniciar Sesión</a></li>
+  </ul></nav></div></div></header>
+{% block content %}{% endblock %}
+<footer>
+  <div class="footer-container">
+    <div class="footer-col"><h4>Dr. Wilson Montenegro</h4><p>Odontología General y Especializada</p></div>
+    <div class="footer-col"><h4>Contacto</h4><p>📍 {{ CONTACTO.direccion }}</p>
+      <a href="https://wa.me/57{{ CONTACTO.telefono }}" target="_blank" rel="noopener" class="btn-contacto whatsapp"><i class="fab fa-whatsapp"></i>{{ CONTACTO.telefono }}</a><br>
+      <a href="mailto:{{ CONTACTO.email }}" class="btn-contacto correo"><i class="fas fa-envelope"></i>{{ CONTACTO.email }}</a></div>
+    <div class="footer-col"><h4>Créditos</h4><p>Hecho por:<br> Joel Pabon, Juan Siaucho, Laura Castro y Andrés Barrios</p></div>
+  </div>
+  <div class="footer-bottom"><p>&copy; 2024 - Todos los derechos reservados</p></div>
+</footer>
+</body></html>

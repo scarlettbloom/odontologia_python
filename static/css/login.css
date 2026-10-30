@@ -1,0 +1,412 @@
+/* =========================================================
+   RESET
+========================================================= */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+
+/* =========================================================
+   GENERAL
+========================================================= */
+body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background-color: #f4f7fb;
+    color: #212529;
+    line-height: 1.6;
+
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+
+/* =========================================================
+   CONTENEDOR
+========================================================= */
+.container {
+    max-width: 1110px;
+    margin: 0 auto;
+    padding: 0 15px;
+}
+
+
+/* =========================================================
+   HEADER / NAVBAR
+========================================================= */
+.back {
+    background-color: #0d6efd;
+    padding: 12px 0;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.12);
+}
+
+.menu {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+    min-height: 46px;
+}
+
+
+/* Logo */
+.logo {
+    border-radius: 50%;
+    border: 2px solid #ffffff;
+}
+
+
+/* =========================================================
+   NAVBAR
+========================================================= */
+.menu .navbar ul {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    list-style: none;
+}
+
+.menu .navbar ul li a {
+    display: block;
+    color: #ffffff;
+    padding: 8px 12px;
+    border-radius: 4px;
+    text-decoration: none;
+    font-size: 15px;
+    background-color: transparent;
+    transition: background-color 0.2s ease,
+                color 0.2s ease;
+}
+
+.menu .navbar ul li a:hover {
+    background-color: rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+}
+
+.menu .navbar ul li a.active {
+    background-color: rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+}
+
+
+/* =========================================================
+   MENÚ RESPONSIVE
+========================================================= */
+#menu {
+    display: none;
+}
+
+.menu-icono {
+    width: 28px;
+    filter: brightness(0) invert(1);
+}
+
+.menu label {
+    cursor: pointer;
+    display: none;
+}
+
+
+/* =========================================================
+   REGISTRO
+========================================================= */
+main {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 35px 15px;
+}
+
+.login-container {
+    background-color: #ffffff;
+    width: 100%;
+    max-width: 430px;
+    padding: 30px;
+    border-radius: 6px;
+
+    border: 1px solid #dee2e6;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+
+    text-align: center;
+}
+
+
+/* =========================================================
+   TÍTULO
+========================================================= */
+.login-container h2 {
+    color: #212529;
+    font-size: 28px;
+    font-weight: 600;
+    margin-bottom: 20px;
+}
+
+
+/* =========================================================
+   FORMULARIO
+========================================================= */
+.login-container form {
+    width: 100%;
+}
+
+.login-container input {
+    width: 100%;
+    padding: 11px 12px;
+    margin: 7px 0;
+
+    border: 1px solid #ced4da;
+    border-radius: 4px;
+
+    outline: none;
+    background-color: #ffffff;
+    color: #212529;
+
+    font-family: inherit;
+    font-size: 15px;
+
+    transition: border-color 0.2s ease,
+                box-shadow 0.2s ease;
+}
+
+.login-container input:focus {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 2px rgba(13, 110, 253, 0.12);
+}
+
+
+/* =========================================================
+   BOTÓN
+========================================================= */
+.login-container button {
+    width: 100%;
+    padding: 11px 15px;
+    margin-top: 12px;
+
+    border: 1px solid #0d6efd;
+    border-radius: 4px;
+
+    background-color: #0d6efd;
+    color: #ffffff;
+
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition: background-color 0.2s ease,
+                border-color 0.2s ease;
+}
+
+.login-container button:hover {
+    background-color: #0b5ed7;
+    border-color: #0a58ca;
+}
+
+
+/* =========================================================
+   MENSAJE DE ERROR
+========================================================= */
+.error {
+    color: #dc3545;
+    margin-bottom: 15px;
+    font-size: 14px;
+}
+
+
+/* =========================================================
+   TEXTO INFERIOR
+========================================================= */
+.login-container p {
+    margin-top: 18px;
+    font-size: 14px;
+    color: #495057;
+}
+
+.login-container p a {
+    color: #0d6efd;
+    text-decoration: none;
+}
+
+.login-container p a:hover {
+    text-decoration: underline;
+}
+
+
+/* =========================================================
+   FOOTER
+========================================================= */
+footer {
+    background-color: #0d6efd;
+    color: #ffffff;
+    margin-top: 40px;
+
+    box-shadow: 0 -2px 5px rgba(0, 0, 0, 0.10);
+}
+
+.footer-container {
+    max-width: 1110px;
+    margin: 0 auto;
+
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+
+    gap: 25px;
+    padding: 30px 15px;
+
+    text-align: center;
+}
+
+.footer-col h4 {
+    font-size: 17px;
+    font-weight: 600;
+    margin-bottom: 10px;
+    color: #ffffff;
+}
+
+.footer-col p {
+    font-size: 14px;
+    color: #e9f2ff;
+    margin: 5px 0;
+}
+
+
+/* =========================================================
+   BOTONES DE CONTACTO
+========================================================= */
+.btn-contacto {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
+    padding: 8px 12px;
+    margin: 5px;
+
+    border-radius: 4px;
+    text-decoration: none;
+
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+
+    transition: opacity 0.2s ease;
+}
+
+.btn-contacto:hover {
+    opacity: 0.85;
+}
+
+.whatsapp {
+    background-color: #25D366;
+}
+
+.correo {
+    background-color: #EA4335;
+}
+
+
+/* =========================================================
+   PARTE INFERIOR DEL FOOTER
+========================================================= */
+.footer-bottom {
+    background-color: rgba(0, 0, 0, 0.12);
+
+    text-align: center;
+    padding: 12px;
+
+    font-size: 13px;
+    color: #e9ecef;
+}
+
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+@media (max-width: 991px) {
+
+    .menu label {
+        display: block;
+    }
+
+    .menu .navbar {
+        position: absolute;
+
+        top: 58px;
+        left: 0;
+        right: 0;
+
+        background-color: #0d6efd;
+
+        display: none;
+        padding: 10px 0;
+
+        z-index: 1000;
+
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+    }
+
+    .menu .navbar ul {
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .menu .navbar ul li {
+        width: 100%;
+        text-align: center;
+    }
+
+    .menu .navbar ul li a {
+        border-radius: 0;
+        padding: 10px;
+    }
+
+    #menu:checked ~ .navbar {
+        display: block;
+    }
+}
+
+
+@media (max-width: 768px) {
+
+    main {
+        padding: 25px 15px;
+    }
+
+    .login-container {
+        padding: 25px 20px;
+    }
+
+    .login-container h2 {
+        font-size: 26px;
+    }
+
+    .footer-container {
+        grid-template-columns: 1fr;
+        padding: 25px 15px;
+    }
+
+    .btn-contacto {
+        width: 100%;
+        margin: 5px 0;
+    }
+}
+
+
+@media (max-width: 480px) {
+
+    .login-container {
+        padding: 20px 15px;
+    }
+
+    .login-container h2 {
+        font-size: 23px;
+    }
+
+    .login-container input {
+        font-size: 14px;
+    }
+}

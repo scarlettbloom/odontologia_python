@@ -1,0 +1,291 @@
+"""Pruebas de las reglas de negocio migradas desde Spring (citas, usuarios, inventario, seguridad)."""
+from datetime import datetime, timedelta
+from decimal import Decimal
+
+import bcrypt
+from django.core import mail
+from django.test import TestCase
+from django.utils import timezone
+
+from accounts import services as usuarios
+from accounts.models import Cliente, Rol, Usuario
+from citas import services as citas
+from citas.models import Cita, EstadoCita
+from core.exceptions import BusinessError
+from inventario import services as inv
+from inventario.models import Inventario
+from servicios.models import Servicio
+
+
+def manana(hora=10):
+    return (timezone.now() + timedelta(days=1)).replace(hour=hora, minute=0, second=0, microsecond=0)
+
+
+class Base(TestCase):
+    def setUp(self):
+        self.servicio = Servicio.objects.create(nombre="Limpieza", costo=Decimal("120000"))
+        self.admin = Usuario.objects.create_user("admin@x.com", "Clave*123", name="Admin", rol=Rol.ADMINISTRADOR)
+        self.emp = Usuario.objects.create_user("emp@x.com", "Clave*123", name="Emp", rol=Rol.EMPLEADO)
+        self.u1 = Usuario.objects.create_user("c1@x.com", "Clave*123", name="Cliente Uno", rol=Rol.CLIENTE)
+        self.u2 = Usuario.objects.create_user("c2@x.com", "Clave*123", name="Cliente Dos", rol=Rol.CLIENTE)
+        self.c1, self.c2 = Cliente.objects.create(usuario=self.u1), Cliente.objects.create(usuario=self.u2)
+
+
+class ReglasCitas(Base):
+    def test_duracion_una_hora(self):
+        c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        self.assertEqual(c.fecha_salida - c.fecha_entrada, timedelta(hours=1))
+        self.assertEqual(c.estado, EstadoCita.PENDIENTE)
+
+    def test_fecha_pasada(self):
+        with self.assertRaisesMessage(BusinessError, "fecha pasada"):
+            citas.agendar(timezone.now() - timedelta(days=1), self.servicio.pk, self.c1.pk)
+
+    def test_fuera_de_horario(self):
+        for hora in (5, 20):  # 05:00 antes de abrir; 20:00-21:00 termina después del cierre
+            with self.assertRaisesMessage(BusinessError, "horario laboral"):
+                citas.agendar(manana(hora), self.servicio.pk, self.c1.pk)
+        citas.agendar(manana(19), self.servicio.pk, self.c1.pk)  # 19:00-20:00 es válido
+
+    def test_solapamiento_informa_disponibilidad(self):
+        citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        with self.assertRaises(BusinessError) as ctx:
+            citas.agendar(manana(10).replace(minute=30), self.servicio.pk, self.c2.pk)
+        self.assertIn("Disponible desde", str(ctx.exception))
+        self.assertIn("11:00", str(ctx.exception))
+        citas.agendar(manana(11), self.servicio.pk, self.c2.pk)  # contigua: permitida
+
+    def test_editar_no_choca_consigo_misma(self):
+        c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.PENDIENTE)
+
+    def test_correo_solo_en_transicion(self):
+        c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].subject, "Confirmación de cita odontológica")
+        self.assertTrue(any(a[0] == "cita.ics" for a in mail.outbox[0].attachments))
+        citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA)  # CONFIRMADA -> CONFIRMADA
+        self.assertEqual(len(mail.outbox), 1)
+        citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CANCELADA)
+        self.assertEqual(len(mail.outbox), 2)
+
+    def test_cliente_crea_pendiente_sin_correo(self):
+        c = citas.agendar_como_cliente(manana(10), self.servicio.pk, self.u1.pk)
+        self.assertEqual(c.estado, EstadoCita.PENDIENTE)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_cliente_edita_y_vuelve_a_pendiente(self):
+        c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA)
+        c = citas.actualizar_como_cliente(c.pk, manana(12), self.servicio.pk, self.u1.pk)
+        self.assertEqual(c.estado, EstadoCita.PENDIENTE)
+
+    def test_cancelar_confirmada_regla_2_horas(self):
+        lejos = citas.agendar(manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA)
+        citas.cancelar_como_cliente(lejos.pk, self.u1.pk)
+        self.assertEqual(Cita.objects.get(pk=lejos.pk).estado, EstadoCita.CANCELADA)
+        cerca = Cita.objects.create(fecha_entrada=timezone.now() + timedelta(minutes=90), fecha_salida=timezone.now() + timedelta(minutes=150),
+                                    estado=EstadoCita.CONFIRMADA, cliente=self.c1, servicio=self.servicio)
+        with self.assertRaisesMessage(BusinessError, "2 horas antes"):
+            citas.cancelar_como_cliente(cerca.pk, self.u1.pk)
+        pend = Cita.objects.create(fecha_entrada=timezone.now() + timedelta(minutes=30), fecha_salida=timezone.now() + timedelta(minutes=90),
+                                   estado=EstadoCita.PENDIENTE, cliente=self.c1, servicio=self.servicio)
+        citas.cancelar_como_cliente(pend.pk, self.u1.pk)  # PENDIENTE: sin restricción
+        with self.assertRaisesMessage(BusinessError, "no se puede cancelar"):
+            citas.cancelar_como_cliente(pend.pk, self.u1.pk)  # ya CANCELADA
+
+    def test_cliente_no_toca_citas_ajenas(self):
+        from django.core.exceptions import PermissionDenied
+
+        c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        with self.assertRaises(PermissionDenied):
+            citas.cancelar_como_cliente(c.pk, self.u2.pk)
+        with self.assertRaises(PermissionDenied):
+            citas.actualizar_como_cliente(c.pk, manana(12), self.servicio.pk, self.u2.pk)
+
+    def test_visibilidad_activas_e_historial(self):
+        ahora = timezone.now()
+        def mk(estado, dias):
+            e = ahora - timedelta(days=dias)
+            return Cita.objects.create(fecha_entrada=e, fecha_salida=e + timedelta(hours=1), estado=estado, cliente=self.c1, servicio=self.servicio)
+        pend_vieja, aten_reciente, aten_vieja, canc_vieja = mk("PENDIENTE", 10), mk("ATENDIDA", 1), mk("ATENDIDA", 5), mk("CANCELADA", 5)
+        activas = {c.pk for c in citas.buscar_activas()}
+        self.assertEqual(activas, {pend_vieja.pk, aten_reciente.pk})
+        self.assertEqual({c.pk for c in citas.buscar_historial()}, {aten_vieja.pk, canc_vieja.pk})
+        self.assertEqual({c.pk for c in citas.buscar_historial(usuario_id=self.u2.pk)}, set())
+
+
+class ReglasUsuarios(Base):
+    def test_registro_crea_cliente_y_envia_bienvenida(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            u = usuarios.registrar_cliente("Ana", "Lopez", "ana@x.com", "3001234567", "Abc*123456")
+        self.assertEqual(u.rol, Rol.CLIENTE)
+        self.assertTrue(Cliente.objects.filter(usuario=u).exists())
+        self.assertEqual(len(mail.outbox), 1)
+        with self.assertRaisesMessage(BusinessError, "Ya existe una cuenta"):
+            usuarios.registrar_cliente("Ana", "Lopez", "ana@x.com", "3001234567", "Abc*123456")
+
+    def test_no_eliminar_unico_admin_ni_cliente_con_citas(self):
+        with self.assertRaisesMessage(BusinessError, "único administrador"):
+            usuarios.eliminar(self.admin.pk)
+        citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        with self.assertRaisesMessage(BusinessError, "citas relacionadas"):
+            usuarios.eliminar(self.u1.pk)
+        usuarios.eliminar(self.u2.pk)
+        self.assertFalse(Usuario.objects.filter(pk=self.u2.pk).exists())
+
+    def test_toggle_estado_restricciones(self):
+        with self.assertRaisesMessage(BusinessError, "tu propia cuenta"):
+            usuarios.toggle_estado(self.admin.pk, self.admin.pk)
+        with self.assertRaisesMessage(BusinessError, "unico administrador activo"):
+            usuarios.toggle_estado(self.admin.pk, self.emp.pk)
+        u = usuarios.toggle_estado(self.u1.pk, self.admin.pk)
+        self.assertFalse(u.is_active)
+
+    def test_servicio_con_citas_no_se_elimina(self):
+        from servicios import services as sv
+
+        citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        with self.assertRaisesMessage(BusinessError, "citas relacionadas"):
+            sv.eliminar(self.servicio.pk)
+
+
+class Seguridad(Base):
+    def test_login_con_hash_bcrypt_de_spring(self):
+        hash_spring = bcrypt.hashpw(b"Demo123*", bcrypt.gensalt(10, prefix=b"2a")).decode()
+        Usuario.objects.filter(pk=self.u1.pk).update(password=hash_spring)
+        r = self.client.post("/login", {"email": "c1@x.com", "password": "Demo123*"})
+        self.assertRedirects(r, "/cliente/citas", fetch_redirect_response=False)
+        self.assertFalse(Usuario.objects.get(pk=self.u1.pk).password.startswith("$2"))  # re-hasheado
+
+    def test_login_invalido_y_cuenta_inactiva(self):
+        r = self.client.post("/login", {"email": "c1@x.com", "password": "mala"})
+        self.assertContains(r, "Credenciales invalidas")
+        usuarios.toggle_estado(self.u1.pk, self.admin.pk)
+        r = self.client.post("/login", {"email": "c1@x.com", "password": "Clave*123"})
+        self.assertContains(r, "desactivada")
+
+    def test_acceso_por_rol(self):
+        self.client.force_login(self.u1, backend="accounts.backends.UsuarioBackend")
+        for ruta in ("/admin/citas", "/admin/usuarios", "/inventario", "/servicios", "/empleado/citas"):
+            self.assertEqual(self.client.get(ruta).status_code, 403, ruta)
+        self.assertEqual(self.client.get("/cliente/citas").status_code, 200)
+        self.client.force_login(self.emp, backend="accounts.backends.UsuarioBackend")
+        self.assertEqual(self.client.get("/inventario").status_code, 200)
+        self.assertEqual(self.client.get("/empleado/citas").status_code, 200)
+        self.assertEqual(self.client.get("/admin/citas").status_code, 403)
+        self.assertEqual(self.client.get("/admin/proveedores").status_code, 403)
+
+    def test_anonimo_redirige_a_login(self):
+        r = self.client.get("/admin/citas")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r["Location"].startswith("/login"))
+
+    def test_sesion_activa_redirige_desde_paginas_publicas(self):
+        self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
+        self.assertRedirects(self.client.get("/login"), "/admin/citas", fetch_redirect_response=False)
+
+    def test_api_auth_jwt(self):
+        r = self.client.post("/api/auth/login", {"email": "c1@x.com", "password": "Clave*123"}, content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+        d = r.json()
+        self.assertEqual((d["rol"], d["redirectUrl"]), ("CLIENTE", "/cliente/citas"))
+        from accounts.jwt import usuario_desde_token
+
+        self.assertEqual(usuario_desde_token(d["token"]).pk, self.u1.pk)
+        self.assertEqual(self.client.post("/api/auth/login", {"email": "c1@x.com", "password": "x"}, content_type="application/json").status_code, 401)
+
+    def test_registro_validaciones(self):
+        r = self.client.post("/register", {"nombre": "Ana", "apellido": "L", "email": "a@x.com", "telefono": "123", "password": "abcdef"})
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(Usuario.objects.filter(email="a@x.com").exists())
+        r = self.client.post("/register", {"nombre": "Ana", "apellido": "Lopez", "email": "a@x.com", "telefono": "3001234567", "password": "Abc*123456"})
+        self.assertContains(r, "Registro exitoso")
+
+
+class Flujos(Base):
+    """Formularios HTML con _method=put/delete/patch (HiddenHttpMethodFilter)."""
+
+    def test_crud_cita_desde_formularios(self):
+        self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
+        entrada = manana(10).strftime("%Y-%m-%dT%H:%M")
+        self.client.post("/admin/citas", {"fechaEntrada": entrada, "idservicio": self.servicio.pk, "idcliente": self.c1.pk, "estado": "PENDIENTE"})
+        cita = Cita.objects.get()
+        self.assertEqual(self.client.get(f"/admin/citas/{cita.pk}/editar").status_code, 200)
+        self.client.post(f"/admin/citas/{cita.pk}", {"_method": "put", "fechaEntrada": entrada, "idservicio": self.servicio.pk,
+                                                     "idcliente": self.c1.pk, "estado": "CONFIRMADA"})
+        self.assertEqual(Cita.objects.get().estado, "CONFIRMADA")
+        self.assertEqual(self.client.get(f"/admin/citas/{cita.pk}/pdf")["Content-Type"], "application/pdf")
+        self.assertIn("spreadsheetml", self.client.get(f"/admin/citas/{cita.pk}/excel")["Content-Type"])
+        self.client.post(f"/admin/citas/{cita.pk}", {"_method": "delete"})
+        self.assertEqual(Cita.objects.count(), 0)
+
+    def test_reportes(self):
+        self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
+        citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        for ruta in ("/admin/citas/reporte/pdf", "/admin/citas/reporte/excel", "/admin/usuarios/reporte/pdf", "/servicios/reporte/excel",
+                     "/inventario/reporte/pdf", "/admin/proveedores/reporte/excel", "/admin/historial-citas/reporte/pdf"):
+            r = self.client.get(ruta)
+            self.assertEqual(r.status_code, 200, ruta)
+            self.assertGreater(len(r.content), 500, ruta)
+
+    def test_dashboard(self):
+        c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        Cita.objects.filter(pk=c.pk).update(estado="ATENDIDA")
+        self.client.force_login(self.emp, backend="accounts.backends.UsuarioBackend")
+        r = self.client.get(f"/empleado/dashboard?anio={c.fecha_entrada.year}")
+        self.assertEqual((r.context["stats"].total_citas, r.context["stats"].ingresos), (1, Decimal("120000")))
+        self.assertContains(self.client.get("/empleado/dashboard?anio=2020"), "no puede ser anterior")
+
+    def test_paginas_publicas(self):
+        for ruta in ("/", "/mision", "/vision", "/objetivos", "/servicios-publicos", "/servicios/publicos", "/login", "/register"):
+            self.assertEqual(self.client.get(ruta).status_code, 200, ruta)
+
+
+class Inventarios(Base):
+    def test_validaciones_y_stock(self):
+        with self.assertRaisesMessage(BusinessError, "nombre"):
+            inv.crear("", 1, Decimal(1), None, None, None)
+        with self.assertRaisesMessage(BusinessError, "negativo"):
+            inv.crear("X", -1, Decimal(1), None, None, None)
+        with self.assertRaisesMessage(BusinessError, "mayor que cero"):
+            inv.crear("X", 1, Decimal(0), None, None, None)
+        item = inv.crear("Guantes", 10, Decimal(35000), "Dental Andes", None, None)
+        inv.descontar_stock(item.pk, 4)
+        self.assertEqual(Inventario.objects.get(pk=item.pk).stock, 6)
+        with self.assertRaisesMessage(BusinessError, "No hay suficiente stock de Guantes. Stock disponible: 6"):
+            inv.descontar_stock(item.pk, 7)
+        inv.aumentar_stock(item.pk, 4)
+        self.assertEqual(Inventario.objects.get(pk=item.pk).stock, 10)
+
+    def test_toggle_y_filtros(self):
+        a = inv.crear("A", 5, Decimal(10), "P1", None, None)
+        inv.crear("B", 50, Decimal(10), "P2", None, None)
+        inv.toggle_estado(a.pk)
+        self.assertEqual([i.nombre for i in inv.buscar_con_filtros(estado="INACTIVO")], ["A"])
+        self.assertEqual([i.nombre for i in inv.buscar_con_filtros(stock_min=10)], ["B"])
+        with self.assertRaisesMessage(BusinessError, "mínimo"):
+            inv.buscar_con_filtros(stock_min=10, stock_max=1)
+        with self.assertRaises(BusinessError):
+            inv.validar_disponible_para_venta(Inventario.objects.get(pk=a.pk))
+
+    def test_proveedor_duplicado(self):
+        inv.crear_proveedor({"nombre": "Dental Andes"})
+        with self.assertRaisesMessage(BusinessError, "Ya existe un proveedor"):
+            inv.crear_proveedor({"nombre": "dental andes"})
+
+    def test_imagen_url(self):
+        i = Inventario(nombre="x", stock=1, imagen=None, ultima_actualizacion=datetime(2026, 1, 1))
+        self.assertTrue(i.imagen_url.startswith("/static/img/producto-default.svg?v=") or i.imagen_url.startswith("/static/img/producto-default.svg"))
+        i.imagen = "/uploads/productos/a b.png"
+        self.assertTrue(i.imagen_url.startswith("/uploads/productos/a b.png?v="))
+        i.imagen = "static/img/Guantes de latex.png"
+        self.assertIn("/static/img/Guantes%20de%20latex.png?v=", i.imagen_url)
+
+    def test_subida_imagen_validada(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        with self.assertRaisesMessage(BusinessError, "JPG, JPEG, PNG o WEBP"):
+            inv.guardar_imagen(SimpleUploadedFile("a.gif", b"x", content_type="image/gif"))
+        with self.assertRaisesMessage(BusinessError, "no es válido"):
+            inv.guardar_imagen(SimpleUploadedFile("a.png", b"x", content_type="text/html"))

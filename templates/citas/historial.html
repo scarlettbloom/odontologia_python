@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block title %}Historial de Citas{% endblock %}
+{% block content %}<div class="container py-4"><h2 class="mb-2"><i class="fa-solid fa-clock-rotate-left text-primary"></i> Historial de Citas</h2>
+<p class="text-muted">Citas atendidas o canceladas con más de 2 días.</p>
+<form method="get" class="card shadow-sm border-0 mb-4"><div class="card-body"><div class="row g-3">
+<div class="col-md-4"><label class="form-label">Buscar</label><input type="text" name="search" value="{{ f.search }}" class="form-control" placeholder="Cliente, correo o servicio..."></div>
+<div class="col-md-3"><label class="form-label">Paciente</label><select name="clienteId" class="form-select"><option value="">Todos</option>{% for c in clientes %}<option value="{{ c.pk }}" {% if f.clienteId == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.usuario.name }}</option>{% endfor %}</select></div>
+<div class="col-md-3"><label class="form-label">Servicio</label><select name="servicioId" class="form-select"><option value="">Todos</option>{% for s in servicios %}<option value="{{ s.pk }}" {% if f.servicioId == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.nombre }}</option>{% endfor %}</select></div>
+<div class="col-md-2"><label class="form-label">Estado</label><select name="estado" class="form-select"><option value="">Todos</option>{% for v, l in estados %}<option value="{{ v }}" {% if f.estado == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+<div class="col-md-3"><label class="form-label">Desde</label><input type="date" name="fechaDesde" value="{{ f.fechaDesde }}" class="form-control"></div>
+<div class="col-md-3"><label class="form-label">Hasta</label><input type="date" name="fechaHasta" value="{{ f.fechaHasta }}" class="form-control"></div>
+<div class="col-md-6 d-flex align-items-end gap-2"><button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter"></i> Filtrar</button><a href="{{ base_url }}" class="btn btn-outline-secondary">Limpiar</a></div>
+</div></div></form><div class="d-flex justify-content-end gap-2 mb-3">
+<a href="{{ base_url }}/reporte/pdf?{{ request.GET.urlencode }}" class="btn btn-outline-danger btn-sm"><i class="fa-solid fa-file-pdf"></i> PDF</a>
+<a href="{{ base_url }}/reporte/excel?{{ request.GET.urlencode }}" class="btn btn-outline-success btn-sm"><i class="fa-solid fa-file-excel"></i> Excel</a></div>
+<div class="table-responsive"><table class="table table-hover align-middle bg-white shadow-sm"><thead class="table-primary"><tr><th>#</th><th>Paciente</th><th>Servicio</th><th>Entrada</th><th>Estado</th></tr></thead><tbody>
+{% for c in citas %}<tr><td>{{ c.pk }}</td><td>{{ c.cliente.usuario.name|default:"-" }}</td><td>{{ c.servicio.nombre|default:"-" }}</td><td>{{ c.fecha_entrada|date:"d/m/Y H:i" }}</td><td><span class="badge badge-estado-{{ c.estado|lower }}">{{ c.estado }}</span></td></tr>
+{% empty %}<tr><td colspan="5" class="text-center text-muted py-4">No hay citas en el historial.</td></tr>{% endfor %}</tbody></table></div></div>{% endblock %}

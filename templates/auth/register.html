@@ -1,0 +1,95 @@
+{% extends "auth_base.html" %}{% load static %}
+{% block title %}Registrarse - Dr. Wilson Montenegro{% endblock %}
+{% block content %}<br><br><br><br><br><br>
+<main><div class="login-container"><h2>Registrarse</h2>
+{% if error %}<div class="form-alert form-alert-error" role="alert">{{ error }}</div>{% endif %}
+<form method="post" action="/register" id="registerForm">{% csrf_token %}
+  <input type="text" name="nombre" value="{{ datos.nombre }}" placeholder="Nombre" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]+" maxlength="100" title="El nombre solo puede contener letras y espacios" required>
+  {% for e in form.nombre.errors %}<small class="email-error">{{ e }}</small>{% endfor %}
+  <input type="text" name="apellido" value="{{ datos.apellido }}" placeholder="Apellido" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]+" maxlength="100" title="El apellido solo puede contener letras y espacios" required>
+  {% for e in form.apellido.errors %}<small class="email-error">{{ e }}</small>{% endfor %}
+  <div class="field-email"><input type="email" name="email" id="email" value="{{ datos.email }}" placeholder="Correo electrónico" required aria-describedby="emailError">
+  {% if email_error %}<small id="emailError" class="email-error">{{ email_error }}</small>{% endif %}</div>
+  <input type="tel" name="telefono" value="{{ datos.telefono }}" placeholder="Celular" pattern="[0-9]{10}" inputmode="numeric" maxlength="10" title="El número debe tener exactamente 10 dígitos" required>
+  {% for e in form.telefono.errors %}<small class="email-error">{{ e }}</small>{% endfor %}
+  <input type="password" name="password" placeholder="Contraseña" required>
+  {% if password_error %}<small class="email-error">{{ password_error }}</small>{% else %}{% for e in form.password.errors %}<small class="email-error">{{ e }}</small>{% endfor %}{% endif %}
+  <button type="submit">Registrarse</button>
+</form>
+<p>¿Ya tienes cuenta? <a href="/login">Inicia sesión aquí</a></p></div></main>
+<br><br><br><br><br><br><style>
+
+    .form-alert {
+
+        width: 100%;
+
+        box-sizing: border-box;
+
+        margin: 0 0 18px 0;
+
+        padding: 12px 14px;
+
+        border-radius: 6px;
+
+        font-size: 14px;
+
+        line-height: 1.4;
+    }
+
+
+    /* ERROR */
+
+    .form-alert-error {
+
+        color: #842029;
+
+        background: #f8d7da;
+
+        border: 1px solid #f5c2c7;
+    }
+
+
+    /* ÉXITO */
+
+    .form-alert-success {
+
+        color: #0f5132;
+
+        background: #d1e7dd;
+
+        border: 1px solid #badbcc;
+    }
+
+
+    /* CAMPO CORREO */
+
+    .field-email {
+
+        width: 100%;
+    }
+
+
+    /* MENSAJE DE CORREO */
+
+    .email-error {
+
+        display: block;
+
+        margin: -6px 0 12px 4px;
+
+        color: #dc3545;
+
+        font-size: 13px;
+
+        line-height: 1.4;
+    }
+
+
+    /* BORDE ROJO */
+
+    .field-email input.input-error {
+
+        border-color: #dc3545;
+    }
+
+</style>{% endblock %}

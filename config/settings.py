@@ -1,0 +1,181 @@
+"""Configuración de Django para Odontología Dr. Wilson Montenegro.
+
+Equivalente a application.yml / application-dev.yml del proyecto Spring Boot.
+Todos los valores sensibles se leen de variables de entorno.
+"""
+import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def env(clave, defecto=None):
+    return os.environ.get(clave, defecto)
+
+
+SECRET_KEY = env("DJANGO_SECRET_KEY", "dev-inseguro-cambiar-en-produccion")
+DEBUG = env("DJANGO_DEBUG", "1") == "1"
+ALLOWED_HOSTS = env("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+CSRF_TRUSTED_ORIGINS = [o for o in env("CSRF_TRUSTED_ORIGINS", "").split(",") if o]
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "django.contrib.sites",
+    "allauth",
+    "allauth.account",
+    "allauth.socialaccount",
+    "allauth.socialaccount.providers.google",
+    "core",
+    "accounts",
+    "servicios",
+    "citas",
+    "inventario",
+    "dashboard",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    # HiddenHttpMethodFilter de Spring: debe ir DESPUÉS de CSRF.
+    "core.middleware.MethodOverrideMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "accounts.jwt.JWTBearerMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
+    "core.middleware.SesionActivaPublicoMiddleware",
+    "core.middleware.NoStoreCacheMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "templates"],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.debug",
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+                "core.context_processors.contacto",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "config.wsgi.application"
+
+# ── Base de datos ───────────────────────────────────────────────────
+# DB_ENGINE=mysql para usar MySQL (igual que el proyecto Java); por defecto SQLite.
+if env("DB_ENGINE", "sqlite") == "mysql":
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.mysql",
+            "NAME": env("DB_DATABASE", "drwilson_montenegro"),
+            "USER": env("DB_USERNAME", "root"),
+            "PASSWORD": env("DB_PASSWORD", ""),
+            "HOST": env("DB_HOST", "127.0.0.1"),
+            "PORT": env("DB_PORT", "3306"),
+            "OPTIONS": {"charset": "utf8mb4"},
+        }
+    }
+else:
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# ── Usuarios y autenticación ────────────────────────────────────────
+AUTH_USER_MODEL = "accounts.Usuario"
+AUTHENTICATION_BACKENDS = [
+    "accounts.backends.UsuarioBackend",  # acepta hashes BCrypt de Spring ($2a$...)
+    "allauth.account.auth_backends.AuthenticationBackend",
+]
+LOGIN_URL = "/login"
+LOGIN_REDIRECT_URL = "/post-login"
+LOGOUT_REDIRECT_URL = "/login"
+SESSION_COOKIE_AGE = 60 * 60 * 24  # 24 h, igual que la expiración del JWT
+SESSION_COOKIE_SAMESITE = "Strict"
+SESSION_COOKIE_SECURE = env("COOKIE_SECURE", "0") == "1"
+CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
+
+# Google OAuth2 (allauth). Las credenciales vienen del entorno, sin SocialApp en BD.
+SITE_ID = 1
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*"]
+ACCOUNT_USER_MODEL_USERNAME_FIELD = None
+ACCOUNT_EMAIL_VERIFICATION = "none"
+SOCIALACCOUNT_LOGIN_ON_GET = True
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
+SOCIALACCOUNT_ADAPTER = "accounts.adapters.SocialAdapter"
+SOCIALACCOUNT_PROVIDERS = {
+    "google": {
+        "APP": {
+            "client_id": env("GOOGLE_CLIENT_ID", "dummy"),
+            "secret": env("GOOGLE_CLIENT_SECRET", "dummy"),
+            "key": "",
+        },
+        "SCOPE": ["profile", "email"],
+        "AUTH_PARAMS": {"prompt": "select_account"},
+    }
+}
+
+# JWT (solo para /api/auth/**)
+JWT_SECRET = env("JWT_SECRET", "T2RvbnRvbG9naWFfV2lsc29uX01vbnRlbmVncm8zMTMyMDcyMDgwQA==")
+JWT_EXPIRACION_SEGUNDOS = 86400
+
+# ── Internacionalización ────────────────────────────────────────────
+LANGUAGE_CODE = "es"
+TIME_ZONE = "America/Bogota"
+# USE_TZ=False: Java guarda LocalDateTime sin zona; así se mantiene compatibilidad con datos existentes.
+USE_TZ = False
+USE_THOUSAND_SEPARATOR = True
+
+# ── Archivos estáticos y subidas ────────────────────────────────────
+STATIC_URL = "/static/"
+STATICFILES_DIRS = [BASE_DIR / "static"]
+STATIC_ROOT = BASE_DIR / "staticfiles"
+MEDIA_URL = "/uploads/"
+MEDIA_ROOT = Path(env("UPLOADS_DIR", str(BASE_DIR / "uploads")))
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+
+# ── Correo ──────────────────────────────────────────────────────────
+MAIL_USERNAME = env("MAIL_USERNAME", "noreply@example.com")
+EMAIL_HOST = "smtp.gmail.com"
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = MAIL_USERNAME
+EMAIL_HOST_PASSWORD = env("MAIL_PASSWORD", "changeme")
+DEFAULT_FROM_EMAIL = MAIL_USERNAME
+EMAIL_BACKEND = (
+    "django.core.mail.backends.smtp.EmailBackend"
+    if env("MAIL_PASSWORD")
+    else "django.core.mail.backends.console.EmailBackend"
+)
+
+# ── Reglas de negocio (app.horario.* y app.contacto.*) ──────────────
+HORARIO_APERTURA = "06:00"
+HORARIO_CIERRE = "20:00"
+CONTACTO = {
+    "telefono": "3185377946",
+    "email": "wilsonmontenegroodontologia@gmail.com",
+    "direccion": "Dg. 84 #79 - 36, Engativa, Bogota, Cundinamarca, Colombia",
+}
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": "INFO"},
+}
+APPEND_SLASH = False

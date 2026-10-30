@@ -1,0 +1,17 @@
+{% extends "public_base.html" %}{% load static %}
+{% block title %}Misión - Dr. Wilson Montenegro{% endblock %}
+{% block css %}<link rel="stylesheet" href="{% static 'css/estilos-index.css' %}"><link rel="stylesheet" href="{% static 'css/mision.css' %}">{% endblock %}
+{% block content %}
+    <section class="seccion-mision">
+        <div class="mision-box">
+            <div class="mision-text">
+                <h1>NUESTRA MISIÓN</h1>
+                <p>Brindar servicios odontológicos integrales de la más alta calidad, combinando tecnología avanzada,
+                    materiales innovadores y un enfoque personalizado para mejorar la salud bucal y la calidad de vida
+                    de nuestros pacientes. Nos comprometemos a crear sonrisas saludables en un ambiente profesional,
+                    cálido y confiable.</p>
+                    
+            </div><img src="{% static 'img/mision.webp' %}" alt="Misión" class="mision-img">
+        </div>
+    </section>
+    {% endblock %}
