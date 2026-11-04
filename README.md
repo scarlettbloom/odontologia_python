@@ -5,6 +5,7 @@ Mantiene las mismas URLs, roles, reglas de negocio, vistas (Bootstrap 5), report
 
 ## Arranque rápido
 ```bash
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned (Solo si hay problema de permisos con la ejecucion de scripts deshabilitada)
 python -m venv .venv; .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python manage.py migrate
