@@ -1,52 +1,58 @@
 {% extends "auth_base.html" %}{% load static %}
 {% block title %}Iniciar Sesión - Dr. Wilson Montenegro{% endblock %}
 {% block content %}<br><br><br><br><br><br>
-<main><div class="login-container"><h2>Iniciar Sesión</h2>
-{% if mensaje %}<div class="form-alert form-alert-success" role="alert">{{ mensaje }}</div>{% endif %}
-{% if error %}<div class="form-alert form-alert-error" role="alert">{{ error }}</div>{% endif %}
-<form method="post" action="/login">{% csrf_token %}
-  <input type="email" name="email" placeholder="Correo electrónico" required>
-  <input type="password" name="password" placeholder="Contraseña" required>
-  <button type="submit">Ingresar</button>
-  <div class="text-center my-3"><span>O</span></div>
-  <a href="/accounts/google/login/?process=login" class="btn btn-outline-dark w-100"><i class="fa-brands fa-google"></i> Continuar con Google</a>
-</form>
-<p>¿No tienes cuenta? <a href="/register">Regístrate aquí</a></p></div></main>
-<br><br><br><br><br><br><style>
-        .form-alert {
+<main>
+    <div class="login-container">
+        <h2>Iniciar Sesión</h2>
+        {% if mensaje %}<div class="form-alert form-alert-success" role="alert">{{ mensaje }}</div>{% endif %}
+        {% if error %}<div class="form-alert form-alert-error" role="alert">{{ error }}</div>{% endif %}
+        <form method="post" action="/login">{% csrf_token %}
+            <input type="email" name="email" placeholder="Correo electrónico" required>
+            <input type="password" name="password" placeholder="Contraseña" required>
+            <button type="submit">Ingresar</button>
+            <div class="text-center my-3"><span>O</span></div>
+            <a href="/accounts/google/login/?process=login" class="btn btn-outline-dark w-100"><i
+                    class="fa-brands fa-google"></i> Continuar con Google</a>
+        </form>
+        <p>¿No tienes cuenta? <a href="/register">Regístrate aquí</a></p>
+    </div>
+</main>
+<br><br><br><br><br><br>
+<style>
+    .form-alert {
 
-            width: 100%;
+        width: 100%;
 
-            box-sizing: border-box;
+        box-sizing: border-box;
 
-            margin: 0 0 18px 0;
+        margin: 0 0 18px 0;
 
-            padding: 12px 14px;
+        padding: 12px 14px;
 
-            border-radius: 6px;
+        border-radius: 6px;
 
-            font-size: 14px;
+        font-size: 14px;
 
-            line-height: 1.4;
-        }
-
-
-        .form-alert-success {
-
-            color: #0f5132;
-
-            background: #d1e7dd;
-
-            border: 1px solid #badbcc;
-        }
+        line-height: 1.4;
+    }
 
 
-        .form-alert-error {
+    .form-alert-success {
 
-            color: #842029;
+        color: #0f5132;
 
-            background: #f8d7da;
+        background: #d1e7dd;
 
-            border: 1px solid #f5c2c7;
-        }
-    </style>{% endblock %}
+        border: 1px solid #badbcc;
+    }
+
+
+    .form-alert-error {
+
+        color: #842029;
+
+        background: #f8d7da;
+
+        border: 1px solid #f5c2c7;
+    }
+</style>{% endblock %}
