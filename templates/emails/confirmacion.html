@@ -4,10 +4,22 @@
 <h2 style="margin-top:0;">Tu cita fue confirmada</h2>
 <p>Hola <strong>{{ nombre }}</strong>, tu cita odontológica quedó confirmada:</p>
 <table style="width:100%;border-collapse:collapse;margin:16px 0;">
-  <tr><td style="padding:8px;background:#e9f5ee;"><strong>Servicio</strong></td><td style="padding:8px;">{{ servicio }}</td></tr>
-  <tr><td style="padding:8px;background:#e9f5ee;"><strong>Fecha</strong></td><td style="padding:8px;">{{ fecha }}</td></tr>
-  <tr><td style="padding:8px;background:#e9f5ee;"><strong>Hora</strong></td><td style="padding:8px;">{{ hora_inicio }} - {{ hora_fin }}</td></tr>
+  <tr>
+    <td style="padding:8px;background:#e9f5ee;"><strong>Servicio</strong></td>
+    <td style="padding:8px;">{{ servicio }}</td>
+  </tr>
+  <tr>
+    <td style="padding:8px;background:#e9f5ee;"><strong>Fecha</strong></td>
+    <td style="padding:8px;">{{ fecha }}</td>
+  </tr>
+  <tr>
+    <td style="padding:8px;background:#e9f5ee;"><strong>Hora</strong></td>
+    <td style="padding:8px;">{{ hora_inicio }} - {{ hora_fin }}</td>
+  </tr>
 </table>
-<p style="text-align:center;"><a href="{{ google_url }}" style="background:#0d6efd;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;">Agregar a Google Calendar</a></p>
-<p style="font-size:13px;color:#666;">También adjuntamos un archivo .ics para otros calendarios. Si necesitas cancelar, hazlo hasta 2 horas antes de la cita.</p>
+<p style="text-align:center;"><a href="{{ google_url }}"
+    style="background:#0d6efd;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;">Agregar a Google
+    Calendar</a></p>
+<p style="font-size:13px;color:#666;">También adjuntamos un archivo .ics para otros calendarios. Si necesitas cancelar,
+  hazlo hasta 2 horas antes de la cita.</p>
 {% endblock %}

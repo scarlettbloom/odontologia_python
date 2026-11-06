@@ -1,7 +1,96 @@
-{% extends "base.html" %}{% block title %}Dashboard{% endblock %}
-{% block content %}<div class="container py-4"><h2 class="mb-4"><i class="fa-solid fa-chart-line text-primary"></i> Panel de Estadísticas</h2>
-<form method="get" class="row g-2 mb-4"><div class="col-md-3"><label class="form-label">Año</label><input type="number" name="anio" value="{{ stats.anio }}" class="form-control"></div>
-<div class="col-md-3"><label class="form-label">Mes (opcional)</label><select name="mes" class="form-select"><option value="">Todo el año</option>{% for n, nombre in meses %}<option value="{{ n }}" {% if stats.mes == n %}selected{% endif %}>{{ nombre }}</option>{% endfor %}</select></div>
-<div class="col-md-2 align-self-end"><button class="btn btn-primary w-100">Filtrar</button></div></form>
-<div class="row"><div class="col-md-3 mb-4"><div class="card text-white bg-primary shadow-sm"><div class="card-body"><h6>Total de citas</h6><h2>{{ stats.total_citas }}</h2></div></div></div><div class="col-md-3 mb-4"><div class="card text-dark bg-warning shadow-sm"><div class="card-body"><h6>Pendientes</h6><h2>{{ stats.pendientes }}</h2></div></div></div><div class="col-md-3 mb-4"><div class="card text-white bg-success shadow-sm"><div class="card-body"><h6>Atendidas</h6><h2>{{ stats.atendidas }}</h2></div></div></div><div class="col-md-3 mb-4"><div class="card text-white bg-danger shadow-sm"><div class="card-body"><h6>Canceladas</h6><h2>{{ stats.canceladas }}</h2></div></div></div></div>
-<div class="card shadow-sm"><div class="card-body"><h6>Ingresos (citas atendidas)</h6><h2>$ {{ stats.ingresos|floatformat:"0g" }}</h2></div></div></div>{% endblock %}
+
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+
+    <h2 class="mb-4">
+        <i class="fa-solid fa-chart-line text-primary"></i>
+        Panel de Estadísticas
+    </h2>
+
+    <form method="get" class="row g-2 mb-4">
+
+        <div class="col-md-3">
+            <label class="form-label">Año</label>
+            <input
+                type="number"
+                name="anio"
+                value="{{ stats.anio }}"
+                class="form-control"
+            >
+        </div>
+
+        <div class="col-md-3">
+            <label class="form-label">Mes (opcional)</label>
+            <select name="mes" class="form-select">
+                <option value="">Todo el año</option>
+
+                {% for n, nombre in meses %}
+                    <option value="{{ n }}" {% if stats.mes == n %}selected{% endif %}>
+                        {{ nombre }}
+                    </option>
+                {% endfor %}
+
+            </select>
+        </div>
+
+        <div class="col-md-2 align-self-end">
+            <button type="submit" class="btn btn-primary w-100">
+                Filtrar
+            </button>
+        </div>
+
+    </form>
+
+    <div class="row">
+
+        <div class="col-md-3 mb-4">
+            <div class="card text-white bg-primary shadow-sm">
+                <div class="card-body">
+                    <h6>Total de citas</h6>
+                    <h2>{{ stats.total_citas }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3 mb-4">
+            <div class="card text-dark bg-warning shadow-sm">
+                <div class="card-body">
+                    <h6>Pendientes</h6>
+                    <h2>{{ stats.pendientes }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3 mb-4">
+            <div class="card text-white bg-success shadow-sm">
+                <div class="card-body">
+                    <h6>Atendidas</h6>
+                    <h2>{{ stats.atendidas }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3 mb-4">
+            <div class="card text-white bg-danger shadow-sm">
+                <div class="card-body">
+                    <h6>Canceladas</h6>
+                    <h2>{{ stats.canceladas }}</h2>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <h6>Ingresos (citas atendidas)</h6>
+            <h2>$ {{ stats.ingresos|floatformat:"0g" }}</h2>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

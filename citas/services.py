@@ -1,4 +1,4 @@
-"""Lógica de negocio de citas (CitaService.java).
+"""Lógica de negocio de citas
 
 Reglas: 1) no fechas pasadas, 2) dentro del horario laboral, 3) sin solapamientos, 4) duración fija de 1 hora.
 """
@@ -17,22 +17,14 @@ from servicios.models import Servicio
 
 from .models import Cita, EstadoCita
 
-DIAS_VISIBLES = 2
-
 
 def _con_relaciones():
     return Cita.objects.select_related("cliente__usuario", "servicio")
 
 
-def _limite():
-    return timezone.now() - timedelta(days=DIAS_VISIBLES)
-
-
-def _activas_q(limite):
-    """PENDIENTE y CONFIRMADA siempre; ATENDIDA y CANCELADA solo durante 2 días."""
-    return Q(estado__in=[EstadoCita.PENDIENTE, EstadoCita.CONFIRMADA]) | Q(
-        estado__in=[EstadoCita.ATENDIDA, EstadoCita.CANCELADA], fecha_entrada__gte=limite
-    )
+def _activas_q():
+    """PENDIENTE y CONFIRMADA siempre; ATENDIDA y CANCELADA directo al historial"""
+    return Q(estado__in=[EstadoCita.PENDIENTE, EstadoCita.CONFIRMADA]) 
 
 
 def _inicio_dia(fecha):
@@ -66,15 +58,15 @@ def _filtrar(qs, cliente_id, servicio_id, desde, hasta, estado, busqueda, buscar
 # ── Consultas ───────────────────────────────────────────────────────
 def buscar_activas(cliente_id=None, servicio_id=None, desde=None, hasta=None, estado=None, busqueda="", usuario_id=None):
     """Citas activas. Con `usuario_id` se limita a las de ese cliente (portal del cliente)."""
-    qs = _con_relaciones().filter(_activas_q(_limite()))
+    qs = _con_relaciones().filter(_activas_q())
     if usuario_id is not None:
         qs = qs.filter(cliente__usuario_id=usuario_id)
     return _filtrar(qs, cliente_id, servicio_id, desde, hasta, estado, busqueda, usuario_id is None)
 
 
 def buscar_historial(cliente_id=None, servicio_id=None, desde=None, hasta=None, estado=None, busqueda="", usuario_id=None):
-    """Historial: solo ATENDIDA/CANCELADA con más de 2 días."""
-    qs = _con_relaciones().filter(estado__in=[EstadoCita.ATENDIDA, EstadoCita.CANCELADA], fecha_entrada__lt=_limite())
+    """Historial: solo ATENDIDA/CANCELADA"""
+    qs = _con_relaciones().filter(estado__in=[EstadoCita.ATENDIDA, EstadoCita.CANCELADA])
     if usuario_id is not None:
         qs = qs.filter(cliente__usuario_id=usuario_id)
     return _filtrar(qs, cliente_id, servicio_id, desde, hasta, estado, busqueda, usuario_id is None)

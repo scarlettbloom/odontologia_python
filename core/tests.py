@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import bcrypt
 from django.core import mail
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.utils import timezone
 
 from accounts import services as usuarios
@@ -219,6 +219,25 @@ class Flujos(Base):
         self.assertIn("spreadsheetml", self.client.get(f"/admin/citas/{cita.pk}/excel")["Content-Type"])
         self.client.post(f"/admin/citas/{cita.pk}", {"_method": "delete"})
         self.assertEqual(Cita.objects.count(), 0)
+
+    def test_put_y_delete_con_csrf_del_formulario(self):
+        cliente = Client(enforce_csrf_checks=True)
+        cliente.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
+        pagina = cliente.get("/servicios")
+        token = pagina.cookies["csrftoken"].value
+        alta = cliente.post("/servicios", {"csrfmiddlewaretoken": token, "nombre": "Ortodoncia", "costo": "50000"})
+        self.assertEqual(alta.status_code, 302)
+        servicio = Servicio.objects.get(nombre="Ortodoncia")
+        edicion = cliente.post(
+            f"/servicios/{servicio.pk}",
+            {"csrfmiddlewaretoken": token, "_method": "put", "nombre": "Ortodoncia plus", "costo": "60000"},
+        )
+        self.assertEqual(edicion.status_code, 302)
+        servicio.refresh_from_db()
+        self.assertEqual(servicio.nombre, "Ortodoncia plus")
+        baja = cliente.post(f"/servicios/{servicio.pk}", {"csrfmiddlewaretoken": token, "_method": "delete"})
+        self.assertEqual(baja.status_code, 302)
+        self.assertFalse(Servicio.objects.filter(pk=servicio.pk).exists())
 
     def test_reportes(self):
         self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")

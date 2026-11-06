@@ -1,44 +1,235 @@
-{% extends "base.html" %}{% block title %}Gestión de Citas{% endblock %}
-{% block content %}<div class="container py-4">
-<div class="d-flex justify-content-between align-items-center mb-4"><h2><i class="fa-solid fa-calendar-days text-primary"></i> Gestión de Citas</h2>
-<button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNueva"><i class="fa-solid fa-plus"></i> Nueva cita</button></div>
-<form method="get" class="card shadow-sm border-0 mb-4"><div class="card-body"><div class="row g-3">
-<div class="col-md-4"><label class="form-label">Buscar</label><input type="text" name="search" value="{{ f.search }}" class="form-control" placeholder="Cliente, correo o servicio..."></div>
-<div class="col-md-3"><label class="form-label">Paciente</label><select name="clienteId" class="form-select"><option value="">Todos</option>{% for c in clientes %}<option value="{{ c.pk }}" {% if f.clienteId == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.usuario.name }}</option>{% endfor %}</select></div>
-<div class="col-md-3"><label class="form-label">Servicio</label><select name="servicioId" class="form-select"><option value="">Todos</option>{% for s in servicios %}<option value="{{ s.pk }}" {% if f.servicioId == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.nombre }}</option>{% endfor %}</select></div>
-<div class="col-md-2"><label class="form-label">Estado</label><select name="estado" class="form-select"><option value="">Todos</option>{% for v, l in estados %}<option value="{{ v }}" {% if f.estado == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
-<div class="col-md-3"><label class="form-label">Desde</label><input type="date" name="fechaDesde" value="{{ f.fechaDesde }}" class="form-control"></div>
-<div class="col-md-3"><label class="form-label">Hasta</label><input type="date" name="fechaHasta" value="{{ f.fechaHasta }}" class="form-control"></div>
-<div class="col-md-6 d-flex align-items-end gap-2"><button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter"></i> Filtrar</button><a href="{{ base_url }}" class="btn btn-outline-secondary">Limpiar</a></div>
-</div></div></form><div class="d-flex justify-content-end gap-2 mb-3">
-<a href="{{ base_url }}/reporte/pdf?{{ request.GET.urlencode }}" class="btn btn-outline-danger btn-sm"><i class="fa-solid fa-file-pdf"></i> PDF</a>
-<a href="{{ base_url }}/reporte/excel?{{ request.GET.urlencode }}" class="btn btn-outline-success btn-sm"><i class="fa-solid fa-file-excel"></i> Excel</a></div>
-<div class="table-responsive"><table class="table table-hover align-middle bg-white shadow-sm"><thead class="table-primary"><tr><th>#</th><th>Paciente</th><th>Servicio</th><th>Entrada</th><th>Salida</th><th>Estado</th><th class="text-end">Acciones</th></tr></thead><tbody>
-{% for c in citas %}<tr><td>{{ c.pk }}</td><td>{{ c.cliente.usuario.name|default:"-" }}</td><td>{{ c.servicio.nombre|default:"-" }}</td>
-<td>{{ c.fecha_entrada|date:"d/m/Y H:i" }}</td><td>{{ c.fecha_salida|date:"d/m/Y H:i" }}</td>
-<td><span class="badge badge-estado-{{ c.estado|lower }}">{{ c.estado }}</span></td>
-<td class="text-end table-actions"><a href="{{ base_url }}/{{ c.pk }}/editar" class="btn btn-sm btn-outline-primary" title="Editar"><i class="fa-solid fa-pen"></i></a>
-<a href="{{ base_url }}/{{ c.pk }}/pdf" target="_blank" class="btn btn-sm btn-outline-danger" title="PDF"><i class="fa-solid fa-file-pdf"></i></a>
-<a href="{{ base_url }}/{{ c.pk }}/excel" class="btn btn-sm btn-outline-success" title="Excel"><i class="fa-solid fa-file-excel"></i></a>
-<form action="{{ base_url }}/{{ c.pk }}" method="post" class="d-inline" onsubmit="return confirm('¿Eliminar esta cita?');">{% csrf_token %}<input type="hidden" name="_method" value="delete"><button class="btn btn-sm btn-outline-dark" title="Eliminar"><i class="fa-solid fa-trash"></i></button></form></td></tr>
-{% empty %}<tr><td colspan="7" class="text-center text-muted py-4">No hay citas registradas.</td></tr>{% endfor %}
-</tbody></table></div></div>
 
-<div class="modal fade" id="modalNueva" tabindex="-1"><div class="modal-dialog"><form action="{{ base_url }}" method="post" class="modal-content">{% csrf_token %}
-<div class="modal-header"><h5 class="modal-title">Nueva cita</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-<div class="modal-body">
-<div class="mb-3"><label class="form-label">Cliente</label><select name="idcliente" class="form-select" required>{% for c in clientes %}<option value="{{ c.pk }}">{{ c.usuario.name }} ({{ c.usuario.email }})</option>{% endfor %}</select></div>
-<div class="mb-3"><label class="form-label">Servicio</label><select name="idservicio" class="form-select" required>{% for s in servicios %}<option value="{{ s.pk }}">{{ s.nombre }}</option>{% endfor %}</select></div>
-<div class="mb-3"><label class="form-label">Fecha y hora de entrada</label><input type="datetime-local" name="fechaEntrada" class="form-control" required></div>
-<div class="mb-3"><label class="form-label">Estado</label><select name="estado" class="form-select" required>{% for v, l in estados %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
-</div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary">Guardar</button></div></form></div></div>
+{% extends "base.html" %}
 
-{% if cita_editar %}<div class="modal fade" id="modalEditar" tabindex="-1" data-auto-open><div class="modal-dialog"><form action="{{ base_url }}/{{ cita_editar.pk }}" method="post" class="modal-content">{% csrf_token %}<input type="hidden" name="_method" value="put">
-<div class="modal-header"><h5 class="modal-title">Editar cita #{{ cita_editar.pk }}</h5><a href="{{ base_url }}" class="btn-close"></a></div>
+{% block title %}Gestión de Citas{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>
+            <i class="fa-solid fa-calendar-days text-primary"></i>
+            Gestión de Citas
+        </h2>
+
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNueva">
+            <i class="fa-solid fa-plus"></i> Nueva cita
+        </button>
+    </div>
+
+    <form method="get" class="card shadow-sm border-0 mb-4">
+        <div class="card-body">
+            <div class="row g-3">
+
+                <div class="col-md-4">
+                    <label class="form-label">Buscar</label>
+                    <input type="text" name="search"
+                           value="{{ f.search }}"
+                           class="form-control"
+                           placeholder="Cliente, correo o servicio...">
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label">Paciente</label>
+                    <select name="clienteId" class="form-select">
+                        <option value="">Todos</option>
+
+                        {% for c in clientes %}
+                            <option value="{{ c.pk }}" {% if f.clienteId == c.pk|stringformat:"s" %}selected{% endif %}>
+                                {{ c.usuario.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label">Servicio</label>
+                    <select name="servicioId" class="form-select">
+                        <option value="">Todos</option>
+
+                        {% for s in servicios %}
+                            <option value="{{ s.pk }}" {% if f.servicioId == s.pk|stringformat:"s" %}selected{% endif %}>
+                                {{ s.nombre }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label">Estado</label>
+                    <select name="estado" class="form-select">
+                        <option value="">Todos</option>
+
+                        {% for v, l in estados %}
+                            <option value="{{ v }}" {% if f.estado == v %}selected{% endif %}>
+                                {{ l }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label">Desde</label>
+                    <input type="date" name="fechaDesde"
+                           value="{{ f.fechaDesde }}"
+                           class="form-control">
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label">Hasta</label>
+                    <input type="date" name="fechaHasta"
+                           value="{{ f.fechaHasta }}"
+                           class="form-control">
+                </div>
+
+                <div class="col-md-6 d-flex align-items-end gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa-solid fa-filter"></i> Filtrar
+                    </button>
+
+                    <a href="{{ base_url }}" class="btn btn-outline-secondary">
+                        Limpiar
+                    </a>
+                </div>
+
+            </div>
+        </div>
+    </form>
+
+    <div class="d-flex justify-content-end gap-2 mb-3">
+        <a href="{{ base_url }}/reporte/pdf?{{ request.GET.urlencode }}" class="btn btn-outline-danger btn-sm"><i
+                class="fa-solid fa-file-pdf"></i> PDF</a>
+        <a href="{{ base_url }}/reporte/excel?{{ request.GET.urlencode }}" class="btn btn-outline-success btn-sm"><i
+                class="fa-solid fa-file-excel"></i> Excel</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle bg-white shadow-sm">
+            <thead class="table-primary">
+                <tr>
+                    <th>#</th>
+                    <th>Paciente</th>
+                    <th>Servicio</th>
+                    <th>Entrada</th>
+                    <th>Salida</th>
+                    <th>Estado</th>
+                    <th class="text-end">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in citas %}<tr>
+                    <td>{{ c.pk }}</td>
+                    <td>{{ c.cliente.usuario.name|default:"-" }}</td>
+                    <td>{{ c.servicio.nombre|default:"-" }}</td>
+                    <td>{{ c.fecha_entrada|date:"d/m/Y H:i" }}</td>
+                    <td>{{ c.fecha_salida|date:"d/m/Y H:i" }}</td>
+                    <td><span class="badge badge-estado-{{ c.estado|lower }}">{{ c.estado }}</span></td>
+                    <td class="text-end table-actions"><a href="{{ base_url }}/{{ c.pk }}/editar"
+                            class="btn btn-sm btn-outline-primary" title="Editar"><i class="fa-solid fa-pen"></i></a>
+                        <a href="{{ base_url }}/{{ c.pk }}/pdf" target="_blank" class="btn btn-sm btn-outline-danger"
+                            title="PDF"><i class="fa-solid fa-file-pdf"></i></a>
+                        <a href="{{ base_url }}/{{ c.pk }}/excel" class="btn btn-sm btn-outline-success"
+                            title="Excel"><i class="fa-solid fa-file-excel"></i></a>
+                        <form action="{{ base_url }}/{{ c.pk }}" method="post" class="d-inline"
+                            onsubmit="return confirm('¿Eliminar esta cita?');">{% csrf_token %}<input type="hidden"
+                                name="_method" value="delete"><button class="btn btn-sm btn-outline-dark"
+                                title="Eliminar"><i class="fa-solid fa-trash"></i></button></form>
+                    </td>
+                </tr>
+                {% empty %}<tr>
+                    <td colspan="7" class="text-center text-muted py-4">No hay citas registradas.</td>
+                </tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="modalNueva" tabindex="-1">
+    <div class="modal-dialog">
+        <form action="{{ base_url }}" method="post" class="modal-content">{% csrf_token %}
+            <div class="modal-header">
+                <h5 class="modal-title">Nueva cita</h5><button type="button" class="btn-close"
+                    data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3"><label class="form-label">Cliente</label><select name="idcliente" class="form-select"
+                        required>{% for c in clientes %}<option value="{{ c.pk }}">{{ c.usuario.name }} ({{
+                            c.usuario.email }})</option>{% endfor %}</select></div>
+                <div class="mb-3"><label class="form-label">Servicio</label><select name="idservicio"
+                        class="form-select" required>{% for s in servicios %}<option value="{{ s.pk }}">{{ s.nombre }}
+                        </option>{% endfor %}</select></div>
+                <div class="mb-3"><label class="form-label">Fecha y hora de entrada</label><input type="datetime-local"
+                        name="fechaEntrada" class="form-control" required></div>
+                <div class="mb-3"><label class="form-label">Estado</label><select name="estado" class="form-select"
+                        required>{% for v, l in estados %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary"
+                    data-bs-dismiss="modal">Cancelar</button><button type="submit"
+                    class="btn btn-primary">Guardar</button></div>
+        </form>
+    </div>
+</div>
+
+{% if cita_editar %}<div class="modal fade" id="modalEditar" tabindex="-1" data-auto-open>
+    <div class="modal-dialog">
+        <form action="{{ base_url }}/{{ cita_editar.pk }}" method="post" class="modal-content">{% csrf_token %}<input
+                type="hidden" name="_method" value="put">
+            <div class="modal-header">
+                <h5 class="modal-title">Editar cita #{{ cita_editar.pk }}</h5><a href="{{ base_url }}"
+                    class="btn-close"></a>
+            </div>
+         
 <div class="modal-body">
-<div class="mb-3"><label class="form-label">Cliente</label><select name="idcliente" class="form-select" required>{% for c in clientes %}<option value="{{ c.pk }}" {% if c.pk == cita_editar.cliente_id %}selected{% endif %}>{{ c.usuario.name }} ({{ c.usuario.email }})</option>{% endfor %}</select></div>
-<div class="mb-3"><label class="form-label">Servicio</label><select name="idservicio" class="form-select" required>{% for s in servicios %}<option value="{{ s.pk }}" {% if s.pk == cita_editar.servicio_id %}selected{% endif %}>{{ s.nombre }}</option>{% endfor %}</select></div>
-<div class="mb-3"><label class="form-label">Fecha y hora de entrada</label><input type="datetime-local" name="fechaEntrada" value="{{ cita_editar.fecha_entrada|date:'Y-m-d\TH:i' }}" class="form-control" required></div>
-<div class="mb-3"><label class="form-label">Estado</label><select name="estado" class="form-select" required>{% for v, l in estados %}<option value="{{ v }}" {% if v == cita_editar.estado %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
-</div><div class="modal-footer"><a href="{{ base_url }}" class="btn btn-secondary">Cancelar</a><button type="submit" class="btn btn-primary">Actualizar</button></div></form></div></div>{% endif %}
+    <div class="mb-3">
+        <label class="form-label">Cliente</label>
+        <select name="idcliente" class="form-select" required>
+            {% for c in clientes %}
+                <option value="{{ c.pk }}" {% if c.pk == cita_editar.cliente_id %}selected{% endif %}>
+                    {{ c.usuario.name }} ({{ c.usuario.email }})
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Servicio</label>
+        <select name="idservicio" class="form-select" required>
+            {% for s in servicios %}
+                <option value="{{ s.pk }}" {% if s.pk == cita_editar.servicio_id %}selected{% endif %}>
+                    {{ s.nombre }}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Fecha y hora de entrada</label>
+        <input
+            type="datetime-local"
+            name="fechaEntrada"
+            value="{{ cita_editar.fecha_entrada|date:'Y-m-d\TH:i' }}"
+            class="form-control"
+            required
+        >
+    </div>
+
+    <div class="mb-3">
+        <label class="form-label">Estado</label>
+        <select name="estado" class="form-select" required>
+            {% for v, l in estados %}
+                <option value="{{ v }}" {% if v == cita_editar.estado %}selected{% endif %}>
+                    {{ l }}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+</div>
+
+<div class="modal-footer">
+    <a href="{{ base_url }}" class="btn btn-secondary">Cancelar</a>
+    <button type="submit" class="btn btn-primary">Actualizar</button>
+</div>
+</form>
+</div>
+</div>
+{% endif %}
 {% endblock %}

@@ -46,8 +46,10 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
+    # CSRF debe correr antes del override: solo busca el token del formulario
+    # cuando el método sigue siendo POST. Si _method ya lo cambió a PUT/DELETE,
+    # Django responde "CSRF token missing" aunque el formulario lo envíe.
     "django.middleware.csrf.CsrfViewMiddleware",
-    # HiddenHttpMethodFilter de Spring: debe ir DESPUÉS de CSRF.
     "core.middleware.MethodOverrideMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "accounts.jwt.JWTBearerMiddleware",
@@ -88,7 +90,7 @@ if db_engine == "mysql":
             "USER": env("DB_USERNAME", "root"),
             "PASSWORD": env("DB_PASSWORD", ""),
             "HOST": env("DB_HOST", "127.0.0.1"),
-            "PORT": env("DB_PORT", "3306"),
+            "PORT": env("DB_PORT", "3308"),
             "OPTIONS": {"charset": "utf8mb4"},
         }
     }

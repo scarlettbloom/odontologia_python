@@ -8,17 +8,27 @@ NO_CACHE = "no-store, no-cache, must-revalidate, max-age=0"
 
 
 class MethodOverrideMiddleware:
-    """Permite PUT/PATCH/DELETE desde formularios HTML mediante el campo oculto `_method`."""
+    """Permite PUT/PATCH/DELETE desde formularios HTML mediante el campo oculto _method.
+
+    Tiene que ir después de CsrfViewMiddleware. Ese middleware solo lee
+    csrfmiddlewaretoken del cuerpo si el método sigue siendo POST; los
+    formularios de editar y borrar no envían la cabecera X-CSRFToken.
+    """
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
+        return self.get_response(request)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
         if request.method == "POST":
-            metodo = request.POST.get("_method", "").upper()  # parsea POST/FILES antes de cambiar el método
+            metodo = request.POST.get("_method", "").upper()
+
             if metodo in {"PUT", "PATCH", "DELETE"}:
                 request.method = metodo
-        return self.get_response(request)
+
+        return None
 
 
 class SesionActivaPublicoMiddleware:

@@ -4,9 +4,18 @@
 <h2 style="margin-top:0;">Tu cita fue cancelada</h2>
 <p>Hola <strong>{{ nombre }}</strong>, la siguiente cita fue cancelada:</p>
 <table style="width:100%;border-collapse:collapse;margin:16px 0;">
-  <tr><td style="padding:8px;background:#fbe9eb;"><strong>Servicio</strong></td><td style="padding:8px;">{{ servicio }}</td></tr>
-  <tr><td style="padding:8px;background:#fbe9eb;"><strong>Fecha</strong></td><td style="padding:8px;">{{ fecha }}</td></tr>
-  <tr><td style="padding:8px;background:#fbe9eb;"><strong>Hora</strong></td><td style="padding:8px;">{{ hora_inicio }} - {{ hora_fin }}</td></tr>
+  <tr>
+    <td style="padding:8px;background:#fbe9eb;"><strong>Servicio</strong></td>
+    <td style="padding:8px;">{{ servicio }}</td>
+  </tr>
+  <tr>
+    <td style="padding:8px;background:#fbe9eb;"><strong>Fecha</strong></td>
+    <td style="padding:8px;">{{ fecha }}</td>
+  </tr>
+  <tr>
+    <td style="padding:8px;background:#fbe9eb;"><strong>Hora</strong></td>
+    <td style="padding:8px;">{{ hora_inicio }} - {{ hora_fin }}</td>
+  </tr>
 </table>
 <p>Cuando quieras puedes agendar una nueva cita desde nuestro portal.</p>
 {% endblock %}

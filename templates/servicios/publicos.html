@@ -1,6 +1,12 @@
-{% load static %}<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Nuestros Servicios</title><style>
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
 
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nuestros Servicios</title>
+    <style>
         * {
             margin: 0;
             padding: 0;
@@ -109,10 +115,24 @@
             text-align: center;
             box-shadow: 0 4px 20px rgba(0, 0, 0, .08);
         }
+    </style>
+</head>
 
-    </style></head><body>
-<section class="hero"><h1>Nuestros Servicios</h1><p>Tratamientos odontológicos con tecnología avanzada y atención personalizada.</p></section>
-<div class="container"><div class="servicios-grid">
-{% for s in servicios %}<div class="card"><h3>{{ s.nombre }}</h3><p>{{ s.descripcion|default:"" }}</p></div>
-{% empty %}<p>No hay servicios disponibles por ahora.</p>{% endfor %}
-</div><p style="text-align:center;margin-top:30px"><a href="/" style="color:#fff">← Volver al inicio</a></p></div></body></html>
+<body>
+    <section class="hero">
+        <h1>Nuestros Servicios</h1>
+        <p>Tratamientos odontológicos con tecnología avanzada y atención personalizada.</p>
+    </section>
+    <div class="container">
+        <div class="servicios-grid">
+            {% for s in servicios %}<div class="card">
+                <h3>{{ s.nombre }}</h3>
+                <p>{{ s.descripcion|default:"" }}</p>
+            </div>
+            {% empty %}<p>No hay servicios disponibles por ahora.</p>{% endfor %}
+        </div>
+        <p style="text-align:center;margin-top:30px"><a href="/" style="color:#fff">← Volver al inicio</a></p>
+    </div>
+</body>
+
+</html>
