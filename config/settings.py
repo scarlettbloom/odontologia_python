@@ -6,7 +6,11 @@ Todos los valores sensibles se leen de variables de entorno.
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
+
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
 
 
 def env(clave, defecto=None):
@@ -75,8 +79,8 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 # ── Base de datos ───────────────────────────────────────────────────
-# DB_ENGINE=mysql para usar MySQL (igual que el proyecto Java); por defecto SQLite.
-if env("DB_ENGINE", "sqlite") == "mysql":
+db_engine = env("DB_ENGINE", "mysql").strip().lower()
+if db_engine == "mysql":
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.mysql",
@@ -88,8 +92,10 @@ if env("DB_ENGINE", "sqlite") == "mysql":
             "OPTIONS": {"charset": "utf8mb4"},
         }
     }
-else:
+elif db_engine == "sqlite":
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
+else:
+    raise ImproperlyConfigured("DB_ENGINE debe ser 'mysql' o 'sqlite'.")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

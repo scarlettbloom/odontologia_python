@@ -1,6 +1,37 @@
+# Entornos virtuales
+.venv/
+venv/
+env/
+
+# Archivos de Python
 __pycache__/
-*.pyc
-db.sqlite3
-uploads/
-staticfiles/
+*.py[cod]
+*$py.class
+
+# Variables de entorno y secretos
 .env
+.env.*
+!.env.example
+
+# Base de datos local
+db.sqlite3
+*.sqlite3
+
+# Archivos multimedia
+uploads/
+media/
+
+# Archivos estáticos recopilados
+staticfiles/
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editores
+.vscode/
+.idea/
+
+# Logs
+*.log

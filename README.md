@@ -4,17 +4,24 @@ Migración del proyecto **Spring Boot 3 / Java 17** (`Odontologia_java`) a **Dja
 Mantiene las mismas URLs, roles, reglas de negocio, vistas (Bootstrap 5), reportes PDF/Excel y correos.
 
 ## Arranque rápido
-```bash
-Set-ExecutionPolicy -Scope CurrentUser RemoteSigned (Solo si hay problema de permisos con la ejecucion de scripts deshabilitada)
+```powershell
+# Solo si aparece un error por scripts deshabilitados:
+# Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 python -m venv .venv; .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+Copy-Item .env.example .env
+# Configura DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME y DB_PASSWORD en .env
 python manage.py migrate
 python manage.py carga_masiva          # opcional: datos demo (admin@wilsonmontenegro.com / Demo123*)
 python manage.py runserver             # http://localhost:8000
 python manage.py test core             # 31 pruebas de reglas de negocio
 ```
-Variables de entorno: ver `.env.example` (mismas que `application.yml`: `DB_*`, `JWT_SECRET`, `GOOGLE_CLIENT_ID/SECRET`, `MAIL_USERNAME/PASSWORD`).
-Para MySQL: `DB_ENGINE=mysql` + `pip install mysqlclient`.
+La aplicación carga las variables de `.env` automáticamente. Antes de ejecutar `migrate`, crea una base de datos MySQL y un usuario con permisos sobre ella. Por ejemplo, desde el cliente `mysql`:
+```sql
+CREATE DATABASE drwilson_montenegro CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+Usa `.env.example` como plantilla para las variables de conexión MySQL (`DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`) y las demás opciones (`JWT_SECRET`, `GOOGLE_CLIENT_ID/SECRET`, `MAIL_USERNAME/PASSWORD`). MySQL es el motor predeterminado; SQLite solo se activa explícitamente con `DB_ENGINE=sqlite`.
+`python manage.py migrate` crea las tablas de Django en MySQL. No copia automáticamente los registros de una base SQLite previa.
 Primer administrador sin carga masiva: `python manage.py createsuperuser` (se crea con rol administrador).
 
 ## Equivalencias
