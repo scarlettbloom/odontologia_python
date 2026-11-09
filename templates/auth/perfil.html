@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block title %}Editar perfil{% endblock %}
+
+{% block content %}
+<div class="container py-4" style="max-width: 760px;">
+    <h2 class="mb-4">Editar perfil</h2>
+
+    <form method="post" action="/perfil" class="card shadow-sm border-0 mb-4">
+        {% csrf_token %}
+        <div class="card-body">
+            <div class="mb-3">
+                <label for="id_nombre" class="form-label">Nombre</label>
+                <input id="id_nombre" type="text" name="nombre" value="{{ form.nombre.value|default:'' }}"
+                    class="form-control{% if form.nombre.errors %} is-invalid{% endif %}" maxlength="100"
+                    pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]+"
+                    oninput="this.value = this.value.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]/g, '')" required>
+                {% for error in form.nombre.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+            </div>
+            <div class="mb-3">
+                <label for="id_apellido" class="form-label">Apellido</label>
+                <input id="id_apellido" type="text" name="apellido" value="{{ form.apellido.value|default:'' }}"
+                    class="form-control{% if form.apellido.errors %} is-invalid{% endif %}" maxlength="100"
+                    pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]*"
+                    oninput="this.value = this.value.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]/g, '')">
+                {% for error in form.apellido.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+            </div>
+            <div class="mb-3">
+                <label for="id_email" class="form-label">Correo electrónico</label>
+                <input id="id_email" type="email" name="email" value="{{ form.email.value|default:'' }}"
+                    class="form-control{% if form.email.errors %} is-invalid{% endif %}" required>
+                {% for error in form.email.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+            </div>
+            <div class="mb-3">
+                <label for="id_telefono" class="form-label">Celular</label>
+                <input id="id_telefono" type="tel" name="telefono" value="{{ form.telefono.value|default:'' }}"
+                    class="form-control{% if form.telefono.errors %} is-invalid{% endif %}" pattern="[0-9]{10}"
+                    inputmode="numeric" maxlength="10" oninput="this.value = this.value.replace(/\D/g, '').slice(0, 10)"
+                    required>
+                {% for error in form.telefono.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+            </div>
+
+            <hr>
+            <h5>Cambiar contraseña</h5>
+            {% if user.has_usable_password %}
+            <div class="mb-3">
+                <label for="id_password_actual" class="form-label">Contraseña actual</label>
+                <input id="id_password_actual" type="password" name="password_actual" class="form-control{% if form.password_actual.errors %} is-invalid{% endif %}" autocomplete="current-password">
+                {% for error in form.password_actual.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+            </div>
+            {% else %}
+            <p class="text-muted">Puedes establecer una contraseña para iniciar sesión además de Google.</p>
+            {% endif %}
+            <div class="mb-3">
+                <label for="id_nueva_password" class="form-label">Nueva contraseña</label>
+                <input id="id_nueva_password" type="password" name="nueva_password"
+                    class="form-control{% if form.nueva_password.errors %} is-invalid{% endif %}"
+                    autocomplete="new-password">
+                {% for error in form.nueva_password.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                <div class="form-text">Debe incluir una mayúscula, tres números y un carácter especial.</div>
+            </div>
+            <div class="mb-3">
+                <label for="id_confirmar_password" class="form-label">Confirmar nueva contraseña</label>
+                <input id="id_confirmar_password" type="password" name="confirmar_password"
+                    class="form-control{% if form.confirmar_password.errors %} is-invalid{% endif %}"
+                    autocomplete="new-password">
+                {% for error in form.confirmar_password.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+            </div>
+        </div>
+        <div class="card-footer bg-white text-end">
+            <button type="submit" class="btn btn-primary">Guardar cambios</button>
+        </div>
+    </form>
+
+    <div class="card border-danger">
+        <div class="card-body">
+            <h5 class="text-danger">Desactivar mi cuenta</h5>
+            <p class="mb-3">Tu cuenta y tus datos se conservarán. Podrás reactivarla iniciando sesión con el mismo método, correo y contraseña o Google.</p>
+            <form method="post" action="/perfil/desactivar"
+                onsubmit="return confirm('¿Deseas desactivar tu cuenta? Podrás reactivarla al iniciar sesión.');">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label for="id_confirmacion" class="form-label">Escribe DESACTIVAR para confirmar</label>
+                    <input id="id_confirmacion" type="text" name="confirmacion" class="form-control"
+                        pattern="DESACTIVAR" required autocomplete="off">
+                </div>
+                <button type="submit" class="btn btn-outline-danger">Desactivar cuenta</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,7 +1,7 @@
 import json
 
 from allauth.account.signals import user_logged_in  # noqa: F401  (señales registradas en apps.ready)
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -16,7 +16,7 @@ from core.utils import flash_error, flash_ok, fmt_dt, parse_fecha, url_panel
 from . import jwt as jwt_util
 from . import services
 from .backends import password_valida
-from .forms import RegistroForm
+from .forms import DesactivarCuentaForm, PerfilForm, RegistroForm
 from .models import EstadoUsuario, Rol, Usuario
 
 
@@ -30,6 +30,11 @@ def login_view(request):
             login(request, usuario, backend="accounts.backends.UsuarioBackend")
             return redirect(url_panel(usuario.rol))
         candidato = Usuario.objects.filter(email__iexact=email).first()
+        if candidato and candidato.desactivada_por_usuario and password_valida(candidato, password):
+            services.reactivar_cuenta(candidato)
+            login(request, candidato, backend="accounts.backends.UsuarioBackend")
+            flash_ok(request, "Tu cuenta fue reactivada correctamente.")
+            return redirect(url_panel(candidato.rol))
         if candidato and not candidato.is_active and password_valida(candidato, password):
             error = "Esta cuenta esta desactivada."
         else:
@@ -68,6 +73,43 @@ def logout_view(request):
 def post_login(request):
     """Destino tras login con Google: panel según rol."""
     return redirect(url_panel(request.user.rol))
+
+
+@rol_requerido(Rol.ADMINISTRADOR, Rol.EMPLEADO, Rol.CLIENTE)
+def perfil(request):
+    form = PerfilForm(request.POST or None, user=request.user)
+    if request.method == "POST" and form.is_valid():
+        nueva_password = form.cleaned_data["nueva_password"] or None
+        services.actualizar_perfil(
+            request.user,
+            form.cleaned_data["nombre"],
+            form.cleaned_data["apellido"],
+            form.cleaned_data["email"],
+            form.cleaned_data["telefono"],
+            nueva_password,
+        )
+        if nueva_password:
+            update_session_auth_hash(request, request.user)
+        flash_ok(request, "Tu perfil se actualizó correctamente.")
+        return redirect("/perfil")
+    return render(request, "auth/perfil.html", {"form": form})
+
+
+@rol_requerido(Rol.ADMINISTRADOR, Rol.EMPLEADO, Rol.CLIENTE)
+@require_POST
+def desactivar_perfil(request):
+    form = DesactivarCuentaForm(request.POST)
+    if not form.is_valid():
+        flash_error(request, "Confirma la desactivación escribiendo DESACTIVAR.")
+        return redirect("/perfil")
+    try:
+        services.desactivar_cuenta(request.user)
+    except BusinessError as e:
+        flash_error(request, str(e))
+        return redirect("/perfil")
+    logout(request)
+    flash_ok(request, "Tu cuenta fue desactivada. Puedes reactivarla al iniciar sesión.")
+    return redirect("/login")
 
 
 # ── API REST /api/auth/** ───────────────────────────────────────────

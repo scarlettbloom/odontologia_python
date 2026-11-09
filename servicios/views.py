@@ -1,3 +1,5 @@
+import re
+
 from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.models import Rol
@@ -18,10 +20,19 @@ def _filtros(g):
 
 
 def _datos(p):
-    nombre, costo = p.get("nombre", "").strip(), parse_decimal(p.get("costo"))
+    nombre = p.get("nombre", "").strip()
+    costo_texto = p.get("costo", "").strip()
+    costo = parse_decimal(costo_texto)
     if not nombre:
         raise BusinessError("El nombre del servicio es obligatorio.")
-    if costo is None or costo < 0:
+    if not re.fullmatch(r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]+", nombre):
+        raise BusinessError("El nombre del servicio solo puede contener letras y espacios.")
+    if (
+        not re.fullmatch(r"[0-9]+(?:\.[0-9]{1,2})?", costo_texto)
+        or costo is None
+        or not costo.is_finite()
+        or costo < 0
+    ):
         raise BusinessError("El costo debe ser un número válido.")
     return {"nombre": nombre, "descripcion": p.get("descripcion") or None, "costo": costo}
 

@@ -6,6 +6,8 @@ urlpatterns = [
     path("login", views.login_view, name="login"),
     path("register", views.register_view, name="register"),
     path("logout", views.logout_view, name="logout"),
+    path("perfil", views.perfil, name="perfil"),
+    path("perfil/desactivar", views.desactivar_perfil, name="desactivar_perfil"),
     path("post-login", views.post_login, name="post_login"),
     path("api/auth/login", views.api_login),
     path("api/auth/registro", views.api_registro),

@@ -36,10 +36,12 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
     """Administradores, empleados y clientes (tabla `users`). El rol determina los permisos."""
 
     name = models.CharField(max_length=255)
+    apellido = models.CharField(max_length=100, blank=True, default="")
     email = models.EmailField(max_length=255, unique=True)
     rol = models.CharField(max_length=20, choices=Rol.choices, default=Rol.CLIENTE)
     telefono = models.CharField(max_length=20, null=True, blank=True)
     estado = models.CharField(max_length=20, choices=EstadoUsuario.choices, default=EstadoUsuario.ACTIVO, null=True)
+    desactivada_por_usuario = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True, null=True)
     updated_at = models.DateTimeField(auto_now=True, null=True)
 

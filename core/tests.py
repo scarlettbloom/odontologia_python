@@ -42,9 +42,12 @@ class ReglasCitas(Base):
             citas.agendar(timezone.now() - timedelta(days=1), self.servicio.pk, self.c1.pk)
 
     def test_fuera_de_horario(self):
-        for hora in (5, 20):  # 05:00 antes de abrir; 20:00-21:00 termina después del cierre
-            with self.assertRaisesMessage(BusinessError, "horario laboral"):
-                citas.agendar(manana(hora), self.servicio.pk, self.c1.pk)
+        with self.assertRaisesMessage(BusinessError, "horario laboral"):
+            citas.agendar(manana(5), self.servicio.pk, self.c1.pk)
+        with self.assertRaisesMessage(
+            BusinessError, "La cita terminaría después del horario de atención, que finaliza a las 8:00 PM."
+        ):
+            citas.agendar(manana(20), self.servicio.pk, self.c1.pk)
         citas.agendar(manana(19), self.servicio.pk, self.c1.pk)  # 19:00-20:00 es válido
 
     def test_solapamiento_informa_disponibilidad(self):

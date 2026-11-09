@@ -14,7 +14,9 @@ from .models import Cliente, EstadoUsuario, Rol, Usuario
 def registrar_cliente(nombre, apellido, email, telefono, password):
     if Usuario.objects.filter(email__iexact=email).exists():
         raise BusinessError("Ya existe una cuenta con ese correo.")
-    usuario = Usuario(name=f"{nombre} {apellido}".strip(), email=email, telefono=telefono, rol=Rol.CLIENTE)
+    usuario = Usuario(
+        name=f"{nombre} {apellido}".strip(), apellido=apellido, email=email, telefono=telefono, rol=Rol.CLIENTE
+    )
     usuario.set_password(password)
     usuario.save()
     Cliente.objects.create(usuario=usuario)
@@ -65,11 +67,49 @@ def actualizar(id_usuario, nombre, email, telefono, rol, nueva_password=None):
     if Usuario.objects.filter(email__iexact=email).exclude(pk=id_usuario).exists():
         raise BusinessError("Ya existe otra cuenta con ese correo.")
     usuario.name, usuario.email, usuario.telefono, usuario.rol = nombre, email, telefono, rol
+    usuario.apellido = ""
     if nueva_password and nueva_password.strip():
         usuario.set_password(nueva_password)
     usuario.save()
     if rol == Rol.CLIENTE:
         Cliente.objects.get_or_create(usuario=usuario)
+    return usuario
+
+
+@transaction.atomic
+def actualizar_perfil(usuario, nombre, apellido, email, telefono, nueva_password=None):
+    if Usuario.objects.filter(email__iexact=email).exclude(pk=usuario.pk).exists():
+        raise BusinessError("Ya existe otra cuenta con ese correo.")
+    usuario.name = f"{nombre} {apellido}".strip()
+    usuario.apellido = apellido
+    usuario.email = email
+    usuario.telefono = telefono
+    if nueva_password:
+        usuario.set_password(nueva_password)
+    usuario.save()
+    return usuario
+
+
+@transaction.atomic
+def desactivar_cuenta(usuario):
+    usuario = Usuario.objects.select_for_update().get(pk=usuario.pk)
+    if usuario.rol == Rol.ADMINISTRADOR:
+        activos = Usuario.objects.filter(rol=Rol.ADMINISTRADOR).exclude(estado=EstadoUsuario.INACTIVO).count()
+        if activos <= 1:
+            raise BusinessError("No puedes desactivar la cuenta porque eres el único administrador activo.")
+    usuario.estado = EstadoUsuario.INACTIVO
+    usuario.desactivada_por_usuario = True
+    usuario.save(update_fields=["estado", "desactivada_por_usuario", "updated_at"])
+    return usuario
+
+
+@transaction.atomic
+def reactivar_cuenta(usuario):
+    if not usuario.desactivada_por_usuario:
+        raise BusinessError("Esta cuenta no puede reactivarse desde el inicio de sesión.")
+    usuario.estado = EstadoUsuario.ACTIVO
+    usuario.desactivada_por_usuario = False
+    usuario.save(update_fields=["estado", "desactivada_por_usuario", "updated_at"])
     return usuario
 
 
@@ -95,5 +135,6 @@ def toggle_estado(id_usuario, actor_id):
         if activos <= 1:
             raise BusinessError("No se puede desactivar el unico administrador activo del sistema.")
     usuario.estado = EstadoUsuario.INACTIVO if usuario.is_active else EstadoUsuario.ACTIVO
-    usuario.save(update_fields=["estado", "updated_at"])
+    usuario.desactivada_por_usuario = False
+    usuario.save(update_fields=["estado", "desactivada_por_usuario", "updated_at"])
     return usuario

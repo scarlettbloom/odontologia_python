@@ -135,7 +135,7 @@
                         <td>{{ c.pk }}</td>
                         <td>{{ c.cliente.usuario.name|default:"-" }}</td>
                         <td>{{ c.servicio.nombre|default:"-" }}</td>
-                        <td>{{ c.fecha_entrada|date:"d/m/Y H:i" }}</td>
+                        <td>{{ c.fecha_entrada|date:"d/m/Y g:i A" }}</td>
                         <td>
                             <span class="badge badge-estado-{{ c.estado|lower }}">
                                 {{ c.estado }}

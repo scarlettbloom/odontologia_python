@@ -94,13 +94,22 @@ def validar_reglas_agenda(entrada, salida, excluir_id=None):
         raise BusinessError("No es posible agendar una cita en una fecha pasada.")
     apertura = time.fromisoformat(settings.HORARIO_APERTURA)
     cierre = time.fromisoformat(settings.HORARIO_CIERRE)
+    if salida.time() > cierre:
+        hora_cierre = cierre.strftime("%I:%M %p").lstrip("0")
+        raise BusinessError(
+            f"La cita terminaría después del horario de atención, que finaliza a las {hora_cierre}."
+        )
     if not (apertura <= entrada.time() <= cierre and apertura <= salida.time() <= cierre):
         raise BusinessError(
-            f"Las citas solo pueden agendarse dentro del horario laboral ({settings.HORARIO_APERTURA} a {settings.HORARIO_CIERRE})."
+            "Las citas solo pueden agendarse dentro del horario laboral "
+            f"({apertura.strftime('%I:%M %p').lstrip('0')} a {cierre.strftime('%I:%M %p').lstrip('0')})."
         )
     disponible = buscar_solapamiento(entrada, salida, excluir_id)
     if disponible:
-        raise BusinessError(f"Esta hora esta ocupada. Disponible desde: {disponible:%d/%m/%Y %H:%M}")
+        raise BusinessError(
+            f"Esta hora esta ocupada. Disponible desde: {disponible:%d/%m/%Y} "
+            f"{disponible.strftime('%I:%M %p').lstrip('0')}"
+        )
 
 
 def _bloquear_dia(entrada):

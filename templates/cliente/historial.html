@@ -8,13 +8,18 @@
                         value="{{ f.search }}" class="form-control"></div>
                 <div class="col-md-3"><label class="form-label">Servicio</label><select name="servicioId"
                         class="form-select">
-                        <option value="">Todos</option>{% for s in servicios %}<option value="{{ s.pk }}" {% if
-                            f.servicioId==s.pk|stringformat:"s" %}selected{% endif %}>{{ s.nombre }}</option>{% endfor
-                        %}
+                        <option value="">Todos</option>
+                        {% for s in servicios %}
+                        <option value="{{ s.pk }}"{% if f.servicioId == s.pk|stringformat:"s" %} selected{% endif %}>
+                            {{ s.nombre }}
+                        </option>
+                        {% endfor %}
                     </select></div>
                 <div class="col-md-2"><label class="form-label">Estado</label><select name="estado" class="form-select">
-                        <option value="">Todos</option>{% for v, l in estados %}<option value="{{ v }}" {% if
-                            f.estado==v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                        <option value="">Todos</option>
+                        {% for v, l in estados %}
+                        <option value="{{ v }}"{% if f.estado == v %} selected{% endif %}>{{ l }}</option>
+                        {% endfor %}
                     </select></div>
                 <div class="col-md-3"><label class="form-label">Desde</label><input type="date" name="fechaDesde"
                         value="{{ f.fechaDesde }}" class="form-control"></div>
@@ -46,7 +51,7 @@
                 {% for c in citas %}<tr>
                     <td>{{ c.pk }}</td>
                     <td>{{ c.servicio.nombre|default:"-" }}</td>
-                    <td>{{ c.fecha_entrada|date:"d/m/Y H:i" }}</td>
+                    <td>{{ c.fecha_entrada|date:"d/m/Y g:i A" }}</td>
                     <td><span class="badge badge-estado-{{ c.estado|lower }}">{{ c.estado }}</span></td>
                 </tr>
                 {% empty %}<tr>

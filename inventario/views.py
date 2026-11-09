@@ -1,3 +1,5 @@
+import re
+
 from django.shortcuts import get_object_or_404, redirect, render
 
 from accounts.models import Rol
@@ -10,6 +12,8 @@ from . import services
 from .models import EstadoInventario, Inventario, Proveedor
 
 STAFF = (Rol.ADMINISTRADOR, Rol.EMPLEADO)
+PATRON_NOMBRE = r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]+"
+PATRON_PRECIO = r"[0-9]+(?:\.[0-9]{1,2})?"
 
 
 def _filtros(g):
@@ -18,8 +22,22 @@ def _filtros(g):
 
 
 def _campos(p):
-    return dict(nombre=p.get("nombre", "").strip(), stock=parse_entero(p.get("stock")),
-                precio=parse_decimal(p.get("precioUnitario")), nombre_proveedor=p.get("nombreProveedor"),
+    nombre = p.get("nombre", "").strip()
+    proveedor = (p.get("nombreProveedor") or "").strip()
+    stock_texto = p.get("stock", "").strip()
+    precio_texto = p.get("precioUnitario", "").strip()
+
+    if not re.fullmatch(PATRON_NOMBRE, nombre):
+        raise BusinessError("El nombre del producto solo puede contener letras y espacios.")
+    if proveedor and not re.fullmatch(PATRON_NOMBRE, proveedor):
+        raise BusinessError("El nombre del proveedor solo puede contener letras y espacios.")
+    if not re.fullmatch(r"[0-9]+", stock_texto):
+        raise BusinessError("El stock debe contener solo números enteros.")
+    if not re.fullmatch(PATRON_PRECIO, precio_texto):
+        raise BusinessError("El precio unitario debe ser numérico y no puede contener letras.")
+
+    return dict(nombre=nombre, stock=parse_entero(stock_texto),
+                precio=parse_decimal(precio_texto), nombre_proveedor=proveedor or None,
                 descripcion=p.get("descripcion"))
 
 

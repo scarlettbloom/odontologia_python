@@ -5,7 +5,7 @@
         <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNueva"><i
                 class="fa-solid fa-plus"></i> Agendar cita</button>
     </div>
-    <div class="alert alert-info">Horario de atención: 06:00 a 20:00. Cada cita dura 1 hora. Las citas confirmadas se
+    <div class="alert alert-info">Horario de atención: 6:00 AM a 8:00 PM. Cada cita dura 1 hora. Las citas confirmadas se
         pueden cancelar hasta 2 horas antes.</div>
     <form method="get" class="card shadow-sm border-0 mb-4">
         <div class="card-body">
@@ -14,13 +14,18 @@
                         value="{{ f.search }}" class="form-control"></div>
                 <div class="col-md-3"><label class="form-label">Servicio</label><select name="servicioId"
                         class="form-select">
-                        <option value="">Todos</option>{% for s in servicios %}<option value="{{ s.pk }}" {% if
-                            f.servicioId==s.pk|stringformat:"s" %}selected{% endif %}>{{ s.nombre }}</option>{% endfor
-                        %}
+                        <option value="">Todos</option>
+                        {% for s in servicios %}
+                        <option value="{{ s.pk }}"{% if f.servicioId == s.pk|stringformat:"s" %} selected{% endif %}>
+                            {{ s.nombre }}
+                        </option>
+                        {% endfor %}
                     </select></div>
                 <div class="col-md-2"><label class="form-label">Estado</label><select name="estado" class="form-select">
-                        <option value="">Todos</option>{% for v, l in estados %}<option value="{{ v }}" {% if
-                            f.estado==v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+                        <option value="">Todos</option>
+                        {% for v, l in estados %}
+                        <option value="{{ v }}"{% if f.estado == v %} selected{% endif %}>{{ l }}</option>
+                        {% endfor %}
                     </select></div>
                 <div class="col-md-3"><label class="form-label">Desde</label><input type="date" name="fechaDesde"
                         value="{{ f.fechaDesde }}" class="form-control"></div>
@@ -54,8 +59,8 @@
                 {% for c in citas %}<tr>
                     <td>{{ c.pk }}</td>
                     <td>{{ c.servicio.nombre|default:"-" }}</td>
-                    <td>{{ c.fecha_entrada|date:"d/m/Y H:i" }}</td>
-                    <td>{{ c.fecha_salida|date:"d/m/Y H:i" }}</td>
+                    <td>{{ c.fecha_entrada|date:"d/m/Y g:i A" }}</td>
+                    <td>{{ c.fecha_salida|date:"d/m/Y g:i A" }}</td>
                     <td><span class="badge badge-estado-{{ c.estado|lower }}">{{ c.estado }}</span></td>
                     <td class="text-end table-actions">
                         {% if c.estado == "PENDIENTE" or c.estado == "CONFIRMADA" %}<a
@@ -107,9 +112,13 @@
                 <div class="alert alert-warning py-2">Al modificarla, la cita vuelve a estado PENDIENTE para revisión.
                 </div>
                 <div class="mb-3"><label class="form-label">Servicio</label><select name="idservicio"
-                        class="form-select" required>{% for s in servicios %}<option value="{{ s.pk }}" {% if
-                            s.pk==cita_editar.servicio_id %}selected{% endif %}>{{ s.nombre }}</option>{% endfor
-                        %}</select></div>
+                        class="form-select" required>
+                        {% for s in servicios %}
+                        <option value="{{ s.pk }}"{% if s.pk == cita_editar.servicio_id %} selected{% endif %}>
+                            {{ s.nombre }}
+                        </option>
+                        {% endfor %}
+                    </select></div>
                 <div class="mb-3"><label class="form-label">Fecha y hora</label><input type="datetime-local"
                         name="fechaEntrada" value="{{ cita_editar.fecha_entrada|date:'Y-m-d\TH:i' }}"
                         class="form-control" required></div>

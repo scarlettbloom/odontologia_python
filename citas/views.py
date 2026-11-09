@@ -8,7 +8,7 @@ from accounts.models import Cliente, Rol
 from core import reportes
 from core.decorators import rol_requerido
 from core.exceptions import BusinessError
-from core.utils import flash_error, flash_ok, fmt_dt, parse_datetime_local, parse_entero, parse_fecha
+from core.utils import flash_error, flash_ok, fmt_dt_12, parse_datetime_local, parse_entero, parse_fecha
 from servicios.models import Servicio
 
 from . import services
@@ -83,7 +83,7 @@ def cita_detalle(request, panel, id_cita):
 
 def _filas_staff(citas):
     return [[c.pk, c.cliente.usuario.name if c.cliente and c.cliente.usuario else "-",
-             c.servicio.nombre if c.servicio else "-", fmt_dt(c.fecha_entrada), c.estado] for c in citas]
+             c.servicio.nombre if c.servicio else "-", fmt_dt_12(c.fecha_entrada), c.estado] for c in citas]
 
 
 def _criterios(g, con_cliente=True):
@@ -191,7 +191,7 @@ def cliente_pdf(request, id_cita):
 
 
 def _filas_cliente(citas):
-    return [[c.pk, c.servicio.nombre if c.servicio else "-", fmt_dt(c.fecha_entrada), c.estado] for c in citas]
+    return [[c.pk, c.servicio.nombre if c.servicio else "-", fmt_dt_12(c.fecha_entrada), c.estado] for c in citas]
 
 
 @rol_requerido(Rol.CLIENTE)

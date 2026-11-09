@@ -6,6 +6,7 @@
         <h2>Iniciar Sesión</h2>
         {% if mensaje %}<div class="form-alert form-alert-success" role="alert">{{ mensaje }}</div>{% endif %}
         {% if error %}<div class="form-alert form-alert-error" role="alert">{{ error }}</div>{% endif %}
+        <p class="text-muted">Si desactivaste tu cuenta, inicia sesión nuevamente para reactivarla.</p>
         <form method="post" action="/login">{% csrf_token %}
             <input type="email" name="email" placeholder="Correo electrónico" required>
             <input type="password" name="password" placeholder="Contraseña" required>

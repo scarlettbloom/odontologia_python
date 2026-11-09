@@ -12,6 +12,8 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from core.utils import fmt_dt_12
+
 CLINICA = "ODONTOLOGÍA DR. WILSON MONTENEGRO"
 AZUL = colors.Color(13 / 255, 110 / 255, 253 / 255)
 AZUL_SUAVE = colors.Color(232 / 255, 242 / 255, 254 / 255)
@@ -99,7 +101,7 @@ def _filas_factura(cita):
         ("Factura N.", f"FAC-{cita.pk}"), ("Paciente", u.name if u else "-"), ("Correo", u.email if u else "-"),
         ("Servicio", cita.servicio.nombre if cita.servicio else "-"),
         ("Precio", moneda(cita.servicio.costo) if cita.servicio else "-"),
-        ("Fecha Entrada", cita.fecha_entrada.strftime("%d/%m/%Y %H:%M") if cita.fecha_entrada else "-"),
+        ("Fecha Entrada", fmt_dt_12(cita.fecha_entrada)),
         ("Estado", cita.estado)]
 
 

@@ -46,8 +46,8 @@ def _datos_cita(cita):
     return {
         "nombre": usuario.name, "email": usuario.email, "servicio": servicio,
         "fecha": cita.fecha_entrada.strftime("%d/%m/%Y"),
-        "hora_inicio": cita.fecha_entrada.strftime("%I:%M %p"),
-        "hora_fin": cita.fecha_salida.strftime("%I:%M %p"),
+        "hora_inicio": cita.fecha_entrada.strftime("%I:%M %p").lstrip("0"),
+        "hora_fin": cita.fecha_salida.strftime("%I:%M %p").lstrip("0"),
         "cita": cita,
     }
 

@@ -54,3 +54,7 @@ def parse_datetime_local(texto):
 
 def fmt_dt(dt):
     return dt.strftime("%d/%m/%Y %H:%M") if dt else "-"
+
+
+def fmt_dt_12(dt):
+    return f"{dt:%d/%m/%Y} {dt.strftime('%I:%M %p').lstrip('0')}" if dt else "-"
