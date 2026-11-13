@@ -9,11 +9,11 @@
         <div class="card-body">
             <div class="row g-3">
                 <div class="col-md-5"><label class="form-label">Buscar</label><input name="search"
-                        value="{{ f.search }}" class="form-control"></div>
+                        value="{{ f.search }}" placeholder="Buscar por nombre, contacto, teléfono o correo..." class="form-control"></div>
                 <div class="col-md-2"><label class="form-label">Desde</label><input type="date" name="fechaDesde"
-                        value="{{ f.fechaDesde }}" class="form-control"></div>
+                        value="{{ f.fechaDesde }}" placeholder="Fecha desde (AAAA-MM-DD)" class="form-control"></div>
                 <div class="col-md-2"><label class="form-label">Hasta</label><input type="date" name="fechaHasta"
-                        value="{{ f.fechaHasta }}" class="form-control"></div>
+                        value="{{ f.fechaHasta }}" placeholder="Fecha hasta (AAAA-MM-DD)" class="form-control"></div>
                 <div class="col-md-3 d-flex align-items-end gap-2"><button class="btn btn-primary">Filtrar</button><a
                         href="/admin/proveedores" class="btn btn-outline-secondary">Limpiar</a></div>
             </div>
@@ -73,15 +73,21 @@
             </div>
             <div class="modal-body">
                 <div class="mb-3"><label class="form-label">Nombre</label><input type="text" name="nombre"
-                        class="form-control" required></div>
+                        class="form-control" required maxlength="255" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]+"
+                        oninput="this.value = this.value.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]/g, '')" 
+                        placeholder="Ej: Dental Andes" title="Solo letras y espacios"></div>
                 <div class="mb-3"><label class="form-label">Contacto</label><input type="text" name="contacto"
-                        class="form-control"></div>
+                        class="form-control" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]*"
+                        oninput="this.value = this.value.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]/g, \'\')" 
+                        placeholder="Ej: María Gómez" title="Solo letras y espacios"></div>
                 <div class="mb-3"><label class="form-label">Teléfono</label><input type="text" name="telefono"
-                        class="form-control"></div>
+                        class="form-control" inputmode="numeric" maxlength="10" pattern="[0-9]{1,10}"
+                        oninput="this.value = this.value.replace(/\\D/g, '').slice(0, 10)"
+                        placeholder="Ej: 3185377946" title="Solo números, máximo 10 dígitos"></div>
                 <div class="mb-3"><label class="form-label">Correo</label><input type="email" name="email"
-                        class="form-control"></div>
+                        class="form-control" placeholder="correo@ejemplo.com"></div>
                 <div class="mb-3"><label class="form-label">Dirección</label><input type="text" name="direccion"
-                        class="form-control"></div>
+                        class="form-control" placeholder="Calle, ciudad, país"></div>
             </div>
             <div class="modal-footer"><button type="button" class="btn btn-secondary"
                     data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary">Guardar</button></div>
@@ -97,15 +103,21 @@
             </div>
             <div class="modal-body">
                 <div class="mb-3"><label class="form-label">Nombre</label><input type="text" name="nombre"
-                        class="form-control" required></div>
+                        class="form-control" required maxlength="255" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]+"
+                        oninput="this.value = this.value.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]/g, '')" 
+                        placeholder="Ej: Dental Andes" title="Solo letras y espacios"></div>
                 <div class="mb-3"><label class="form-label">Contacto</label><input type="text" name="contacto"
-                        class="form-control"></div>
+                        class="form-control" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]*"
+                        oninput="this.value = this.value.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]/g, \'\')" 
+                        placeholder="Ej: María Gómez" title="Solo letras y espacios"></div>
                 <div class="mb-3"><label class="form-label">Teléfono</label><input type="text" name="telefono"
-                        class="form-control"></div>
+                        class="form-control" inputmode="numeric" maxlength="10" pattern="[0-9]{1,10}"
+                        oninput="this.value = this.value.replace(/\\D/g, '').slice(0, 10)"
+                        placeholder="Ej: 3185377946" title="Solo números, máximo 10 dígitos"></div>
                 <div class="mb-3"><label class="form-label">Correo</label><input type="email" name="email"
-                        class="form-control"></div>
+                        class="form-control" placeholder="correo@ejemplo.com"></div>
                 <div class="mb-3"><label class="form-label">Dirección</label><input type="text" name="direccion"
-                        class="form-control"></div>
+                        class="form-control" placeholder="Calle, ciudad, país"></div>
             </div>
             <div class="modal-footer"><button type="button" class="btn btn-secondary"
                     data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary">Guardar</button></div>

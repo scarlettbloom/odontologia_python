@@ -9,11 +9,11 @@
         <div class="card-body">
             <div class="row g-3">
                 <div class="col-md-4"><label class="form-label">Buscar</label><input name="search"
-                        value="{{ f.search }}" class="form-control"></div>
+                        value="{{ f.search }}" placeholder="Buscar servicio por nombre o descripción..." class="form-control"></div>
                 <div class="col-md-3"><label class="form-label">Costo mínimo</label><input type="number" step="0.01"
-                        name="costoMinimo" value="{{ f.costoMinimo }}" class="form-control"></div>
+                        name="costoMinimo" value="{{ f.costoMinimo }}" placeholder="Costo mínimo" class="form-control"></div>
                 <div class="col-md-3"><label class="form-label">Costo máximo</label><input type="number" step="0.01"
-                        name="costoMaximo" value="{{ f.costoMaximo }}" class="form-control"></div>
+                        name="costoMaximo" value="{{ f.costoMaximo }}" placeholder="Costo máximo" class="form-control"></div>
                 <div class="col-md-2 d-flex align-items-end gap-2"><button class="btn btn-primary">Filtrar</button><a
                         href="/servicios" class="btn btn-outline-secondary">Limpiar</a></div>
             </div>

@@ -14,6 +14,7 @@ from .models import EstadoInventario, Inventario, Proveedor
 STAFF = (Rol.ADMINISTRADOR, Rol.EMPLEADO)
 PATRON_NOMBRE = r"[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]+"
 PATRON_PRECIO = r"[0-9]+(?:\.[0-9]{1,2})?"
+PATRON_TELEFONO = r"[0-9]{1,10}"
 
 
 def _filtros(g):
@@ -105,7 +106,15 @@ def _datos_prov(p):
     nombre = p.get("nombre", "").strip()
     if not nombre:
         raise BusinessError("El nombre del proveedor es obligatorio.")
-    return {"nombre": nombre, "contacto": p.get("contacto") or None, "telefono": p.get("telefono") or None,
+    if not re.fullmatch(PATRON_NOMBRE, nombre):
+        raise BusinessError("El nombre del proveedor solo puede contener letras y espacios.")
+    telefono = (p.get("telefono") or "").strip()
+    if telefono and not re.fullmatch(PATRON_TELEFONO, telefono):
+        raise BusinessError("El teléfono solo puede contener números y máximo 10 dígitos.")
+    contacto = (p.get("contacto") or "").strip()
+    if contacto and not re.fullmatch(PATRON_NOMBRE, contacto):
+        raise BusinessError("El contacto solo puede contener letras y espacios.")
+    return {"nombre": nombre, "contacto": contacto or None, "telefono": telefono or None,
             "email": p.get("email") or None, "direccion": p.get("direccion") or None}
 
 
