@@ -1,5 +1,10 @@
 {% extends "emails/base.html" %}
-{% block color %}#198754{% endblock %}
+{% block header %}
+<div style="background:#198754;color:#ffffff;padding:30px;text-align:center;">
+  <h1 style="margin:0;font-size:28px;">Dr. Wilson Montenegro</h1>
+  <p style="margin:8px 0 0;font-size:15px;">Odontología General y Especializada</p>
+</div>
+{% endblock %}
 {% block contenido %}
 <h2 style="margin-top:0;">Tu cita fue confirmada</h2>
 <p>Hola <strong>{{ nombre }}</strong>, tu cita odontológica quedó confirmada:</p>

@@ -124,6 +124,17 @@ def historial_lista(request, panel):
 
 
 @por_panel
+def historial_restaurar(request, panel, id_cita):
+    if request.method == "POST":
+        try:
+            services.restaurar(id_cita)
+            flash_ok(request, "Cita restaurada correctamente. Volvió al listado como pendiente.")
+        except BusinessError as e:
+            flash_error(request, str(e))
+    return redirect(f"/{panel}/historial-citas")
+
+
+@por_panel
 def historial_reporte(request, panel, formato):
     citas = services.buscar_historial(**_filtros(request.GET))
     return reportes.respuesta_reporte(formato, "Reporte de historial de citas",

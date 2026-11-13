@@ -14,6 +14,7 @@ for panel in ("admin", "empleado"):
         path(f"{panel}/citas/<int:id_cita>/excel", v.cita_excel, k),
         path(f"{panel}/citas/<int:id_cita>", v.cita_detalle, k),
         path(f"{panel}/historial-citas", v.historial_lista, k),
+        path(f"{panel}/historial-citas/<int:id_cita>/restaurar", v.historial_restaurar, k),
         path(f"{panel}/historial-citas/reporte/<str:formato>", v.historial_reporte, k),
     ]
 urlpatterns += [

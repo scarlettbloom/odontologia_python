@@ -222,3 +222,35 @@ def cancelar_como_cliente(id_cita, usuario_id):
 
     emails.enviar_cancelacion_cita(cita)
     return cita
+
+
+@transaction.atomic
+def restaurar(id_cita):
+    """Devuelve una cita ATENDIDA o CANCELADA al listado activo como PENDIENTE.
+
+    Si la cita sigue en el futuro se revalidan las reglas de agenda; si ya pasó
+    (p. ej. marcada ATENDIDA por error) solo se comprueba que no choque con
+    otra cita activa en el mismo horario.
+    """
+    cita = obtener(id_cita)
+    if cita.estado not in (EstadoCita.ATENDIDA, EstadoCita.CANCELADA):
+        raise BusinessError("Solo se pueden restaurar citas atendidas o canceladas.")
+    if not cita.fecha_entrada or not cita.fecha_salida:
+        raise BusinessError("La cita no tiene fechas válidas para restaurarse.")
+    _bloquear_dia(cita.fecha_entrada)
+    if cita.fecha_entrada >= timezone.now():
+        validar_reglas_agenda(cita.fecha_entrada, cita.fecha_salida, cita.pk)
+    else:
+        choque = (
+            Cita.objects.filter(_activas_q(), fecha_entrada__lt=cita.fecha_salida, fecha_salida__gt=cita.fecha_entrada)
+            .exclude(pk=cita.pk)
+            .aggregate(m=Max("fecha_salida"))["m"]
+        )
+        if choque:
+            raise BusinessError(
+                f"Esta hora esta ocupada. Disponible desde: {choque:%d/%m/%Y} "
+                f"{choque.strftime('%I:%M %p').lstrip('0')}"
+            )
+    cita.estado = EstadoCita.PENDIENTE
+    cita.save(update_fields=["estado"])
+    return cita
