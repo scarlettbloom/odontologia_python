@@ -204,7 +204,10 @@
 
                 <div class="mb-3">
                     <label class="form-label">Nombre</label>
-                    <input type="text" name="name" class="form-control" required>
+                    <input type="text" name="name" class="form-control" required maxlength="100"
+                           pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]+" placeholder="Ej: Laura"
+                           title="Solo letras y espacios, sin números" data-solo-letras
+                           oninput="this.value = this.value.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]/g, '')">
                 </div>
 
                 <div class="mb-3">
@@ -214,7 +217,10 @@
 
                 <div class="mb-3">
                     <label class="form-label">Teléfono</label>
-                    <input type="text" name="telefono" class="form-control" maxlength="20">
+                    <input type="tel" name="telefono" class="form-control" required maxlength="10"
+                           minlength="10" pattern="[0-9]{10}" placeholder="Ej: 3167676345"
+                           title="Solo números, exactamente 10 dígitos" inputmode="numeric"
+                           oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)">
                 </div>
 
                 <div class="mb-3">
@@ -261,7 +267,10 @@
 
                 <div class="mb-3">
                     <label class="form-label">Nombre</label>
-                    <input type="text" name="name" class="form-control" required>
+                    <input type="text" name="name" class="form-control" required maxlength="100"
+                           pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]+" placeholder="Ej: Laura"
+                           title="Solo letras y espacios, sin números" data-solo-letras
+                           oninput="this.value = this.value.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]/g, '')">
                 </div>
 
                 <div class="mb-3">
@@ -271,7 +280,10 @@
 
                 <div class="mb-3">
                     <label class="form-label">Teléfono</label>
-                    <input type="text" name="telefono" class="form-control" maxlength="20">
+                    <input type="tel" name="telefono" class="form-control" required maxlength="10"
+                           minlength="10" pattern="[0-9]{10}" placeholder="Ej: 3167676345"
+                           title="Solo números, exactamente 10 dígitos" inputmode="numeric"
+                           oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)">
                 </div>
 
                 <div class="mb-3">

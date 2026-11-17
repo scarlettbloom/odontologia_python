@@ -4,7 +4,7 @@ from core.exceptions import BusinessError
 
 from .forms import PerfilForm
 from .models import EstadoUsuario, Rol, Usuario
-from .services import actualizar_perfil, desactivar_cuenta, reactivar_cuenta
+from .services import actualizar, actualizar_perfil, crear, desactivar_cuenta, reactivar_cuenta
 
 
 class PerfilTests(TestCase):
@@ -151,6 +151,30 @@ class PerfilTests(TestCase):
                 self.assertContains(respuesta, "Editar perfil")
                 self.assertContains(respuesta, 'name="apellido"')
                 self.client.logout()
+
+    def test_crear_y_actualizar_usuario_rechazan_numeros_en_el_nombre(self):
+        with self.assertRaisesMessage(BusinessError, "solo puede contener letras"):
+            crear("Laura2", "laura2@example.com", "3001234567", Rol.CLIENTE, "Clave123!segura")
+        self.assertFalse(Usuario.objects.filter(email="laura2@example.com").exists())
+
+        usuario = crear("Laura Gomez", "laura@example.com", "3001234567", Rol.CLIENTE, "Clave123!segura")
+        with self.assertRaisesMessage(BusinessError, "solo puede contener letras"):
+            actualizar(usuario.pk, "Laura 2", usuario.email, "3001234567", Rol.CLIENTE)
+        usuario.refresh_from_db()
+        self.assertEqual(usuario.name, "Laura Gomez")
+
+    def test_crear_y_actualizar_usuario_exigen_telefono_de_10_digitos(self):
+        for telefono in ("", "300123", "3001234567x", "30012345678"):
+            with self.subTest(telefono=telefono):
+                with self.assertRaisesMessage(BusinessError, "teléfono"):
+                    crear("Laura Gomez", "laura@example.com", telefono, Rol.CLIENTE, "Clave123!segura")
+        self.assertFalse(Usuario.objects.filter(email="laura@example.com").exists())
+
+        usuario = crear("Laura Gomez", "laura@example.com", "3167676345", Rol.CLIENTE, "Clave123!segura")
+        with self.assertRaisesMessage(BusinessError, "exactamente 10"):
+            actualizar(usuario.pk, "Laura Gomez", usuario.email, "12345", Rol.CLIENTE)
+        usuario.refresh_from_db()
+        self.assertEqual(usuario.telefono, "3167676345")
 
     def test_desactivar_perfil_cierra_sesion_y_conserva_usuario(self):
         usuario = self.crear_usuario()
