@@ -10,9 +10,16 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% static 'css/tema-oscuro.css' %}">
 </head>
 
 <body>
+  <script>
+    (function () {
+      const theme = localStorage.getItem('odontologia-theme');
+      if (theme === 'dark') document.documentElement.dataset.theme = 'dark';
+    })();
+  </script>
   <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm sticky-top">
     <div class="container">
       <a class="navbar-brand fw-bold d-flex align-items-center" href="/"><img src="{% static 'img/WILSON.png' %}"
@@ -48,7 +55,8 @@
           <li class="nav-item"><a class="nav-link" href="/servicios-publicos">Servicios</a></li>
           {% endif %}
         </ul>
-        <ul class="navbar-nav">
+        <ul class="navbar-nav align-items-lg-center">
+          <li class="nav-item me-lg-2"><button type="button" class="theme-toggle" data-theme-toggle aria-label="Activar modo oscuro" aria-pressed="false"><i class="fa-solid fa-moon" aria-hidden="true"></i></button></li>
           {% if user.is_authenticated %}
           <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" href="#" role="button"
               data-bs-toggle="dropdown"><i class="fa-solid fa-circle-user"></i> {{ user.name }}</a>
@@ -82,6 +90,27 @@
   <footer class="text-center py-3 text-muted">© 2026 Odontología - Todos los derechos reservados</footer>
   <script src="{% static 'js/bootstrap.bundle.min.js' %}"></script>
   <script src="{% static 'js/panel.js' %}"></script>
+  <script>
+    (function () {
+      const button = document.querySelector('[data-theme-toggle]');
+      if (!button) return;
+      function syncTheme() {
+        const dark = document.documentElement.dataset.theme === 'dark';
+        button.setAttribute('aria-pressed', String(dark));
+        button.setAttribute('aria-label', dark ? 'Activar modo claro' : 'Activar modo oscuro');
+        button.innerHTML = dark
+          ? '<i class="fa-solid fa-sun" aria-hidden="true"></i>'
+          : '<i class="fa-solid fa-moon" aria-hidden="true"></i>';
+      }
+      syncTheme();
+      button.addEventListener('click', function () {
+        const dark = document.documentElement.dataset.theme !== 'dark';
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        localStorage.setItem('odontologia-theme', dark ? 'dark' : 'light');
+        syncTheme();
+      });
+    })();
+  </script>
 </body>
 
 </html>
