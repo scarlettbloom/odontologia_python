@@ -1,4 +1,5 @@
 """Lógica de negocio de usuarios: AuthService + UsuarioService de Spring."""
+import re
 from datetime import datetime, time
 
 from django.db import transaction
@@ -8,6 +9,27 @@ from citas.models import Cita
 from core.exceptions import BusinessError
 
 from .models import Cliente, EstadoUsuario, Rol, Usuario
+
+SOLO_LETRAS = re.compile(r"^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]+$")
+SOLO_DIGITOS = re.compile(r"^[0-9]{10}$")
+
+
+def _validar_nombre(nombre):
+    nombre = (nombre or "").strip()
+    if not nombre:
+        raise BusinessError("El nombre es obligatorio.")
+    if not SOLO_LETRAS.fullmatch(nombre):
+        raise BusinessError("El nombre solo puede contener letras y espacios, sin números ni símbolos.")
+    return nombre
+
+
+def _validar_telefono(telefono):
+    telefono = (telefono or "").strip()
+    if not telefono:
+        raise BusinessError("El teléfono es obligatorio.")
+    if not SOLO_DIGITOS.fullmatch(telefono):
+        raise BusinessError("El teléfono debe tener exactamente 10 números, sin letras ni símbolos.")
+    return telefono
 
 
 @transaction.atomic
@@ -49,6 +71,8 @@ def buscar_con_filtros(search="", rol=None, estado=None, fecha_desde=None, fecha
 
 @transaction.atomic
 def crear(nombre, email, telefono, rol, password):
+    nombre = _validar_nombre(nombre)
+    telefono = _validar_telefono(telefono)
     if Usuario.objects.filter(email__iexact=email).exists():
         raise BusinessError("Ya existe una cuenta con ese correo.")
     if not password:
@@ -63,6 +87,8 @@ def crear(nombre, email, telefono, rol, password):
 
 @transaction.atomic
 def actualizar(id_usuario, nombre, email, telefono, rol, nueva_password=None):
+    nombre = _validar_nombre(nombre)
+    telefono = _validar_telefono(telefono)
     usuario = Usuario.objects.get(pk=id_usuario)
     if Usuario.objects.filter(email__iexact=email).exclude(pk=id_usuario).exists():
         raise BusinessError("Ya existe otra cuenta con ese correo.")

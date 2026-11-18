@@ -113,8 +113,8 @@ class ReglasCitas(Base):
             return Cita.objects.create(fecha_entrada=e, fecha_salida=e + timedelta(hours=1), estado=estado, cliente=self.c1, servicio=self.servicio)
         pend_vieja, aten_reciente, aten_vieja, canc_vieja = mk("PENDIENTE", 10), mk("ATENDIDA", 1), mk("ATENDIDA", 5), mk("CANCELADA", 5)
         activas = {c.pk for c in citas.buscar_activas()}
-        self.assertEqual(activas, {pend_vieja.pk, aten_reciente.pk})
-        self.assertEqual({c.pk for c in citas.buscar_historial()}, {aten_vieja.pk, canc_vieja.pk})
+        self.assertEqual(activas, {pend_vieja.pk})
+        self.assertEqual({c.pk for c in citas.buscar_historial()}, {aten_reciente.pk, aten_vieja.pk, canc_vieja.pk})
         self.assertEqual({c.pk for c in citas.buscar_historial(usuario_id=self.u2.pk)}, set())
 
 

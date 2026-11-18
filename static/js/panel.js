@@ -19,3 +19,10 @@ document.addEventListener('DOMContentLoaded', function () {
   const auto = document.querySelector('[data-auto-open]');
   if (auto) bootstrap.Modal.getOrCreateInstance(auto).show();
 });
+// Restringe a letras y espacios los campos marcados con data-solo-letras (quita números y símbolos).
+document.addEventListener('input', function (e) {
+  const campo = e.target.closest('[data-solo-letras]');
+  if (!campo) return;
+  const limpio = campo.value.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ ]/g, '');
+  if (limpio !== campo.value) campo.value = limpio;
+});
