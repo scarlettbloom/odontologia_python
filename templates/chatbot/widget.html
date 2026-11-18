@@ -1,0 +1,43 @@
+{% load static %}
+{% if user.is_authenticated %}
+<link rel="stylesheet" href="{% static 'css/claudio.css' %}">
+<div id="claudio-root" aria-live="polite">
+  <div id="claudio-panel" class="is-minimized" role="dialog" aria-label="Chat con Claudio">
+    <div class="claudio-header">
+      <div class="claudio-avatar" aria-hidden="true"><i class="fa-solid fa-tooth"></i></div>
+      <div class="claudio-header-info">
+        <strong>Claudio</strong>
+        <span>Asistente virtual · en línea</span>
+      </div>
+      <div class="claudio-header-actions">
+        <button type="button" id="claudio-reset" title="Nueva conversación" aria-label="Reiniciar conversación">
+          <i class="fa-solid fa-rotate-right"></i>
+        </button>
+        <button type="button" id="claudio-minimize" title="Minimizar" aria-label="Minimizar chat">
+          <i class="fa-solid fa-minus"></i>
+        </button>
+      </div>
+    </div>
+    <div id="claudio-messages"></div>
+    <div id="claudio-typing" class="claudio-typing" aria-hidden="true">
+      <span></span><span></span><span></span>
+    </div>
+    <div class="claudio-suggestions" id="claudio-suggestions">
+      <button type="button" data-sugerencia="¿Qué servicios ofrecen?">Servicios</button>
+      <button type="button" data-sugerencia="Quiero agendar una cita">Agendar cita</button>
+      <button type="button" data-sugerencia="¿Cómo agendo una cita?">Cómo agendar</button>
+      <button type="button" data-sugerencia="Ver mis citas">Mis citas</button>
+      <button type="button" data-sugerencia="¿Cuál es el horario y contacto?">Contacto</button>
+    </div>
+    <form id="claudio-form" class="claudio-composer" autocomplete="off">
+      <textarea id="claudio-input" rows="1" placeholder="Escribe tu consulta…" maxlength="2000" required></textarea>
+      <button type="submit" title="Enviar" aria-label="Enviar mensaje"><i class="fa-solid fa-paper-plane"></i></button>
+    </form>
+  </div>
+  <button type="button" id="claudio-fab" aria-label="Abrir chat con Claudio">
+    <span class="claudio-fab-label">¿Necesitas ayuda? Claudio</span>
+    <i class="fa-solid fa-comments"></i>
+  </button>
+</div>
+<script src="{% static 'js/claudio.js' %}"></script>
+{% endif %}
