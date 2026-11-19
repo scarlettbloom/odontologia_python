@@ -158,18 +158,12 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 
 # ── Correo ──────────────────────────────────────────────────────────
-MAIL_USERNAME = env("MAIL_USERNAME", "noreply@example.com")
-EMAIL_HOST = "smtp.gmail.com"
-EMAIL_PORT = 587
-EMAIL_USE_TLS = True
-EMAIL_HOST_USER = MAIL_USERNAME
-EMAIL_HOST_PASSWORD = env("MAIL_PASSWORD", "changeme")
+MAIL_USERNAME = env("MAIL_USERNAME", "").strip()
+GMAIL_API_CLIENT_ID = env("GOOGLE_CLIENT_ID", "").strip()
+GMAIL_API_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET", "").strip()
+GMAIL_API_REFRESH_TOKEN = env("GMAIL_API_REFRESH_TOKEN", "").strip()
 DEFAULT_FROM_EMAIL = MAIL_USERNAME
-EMAIL_BACKEND = (
-    "django.core.mail.backends.smtp.EmailBackend"
-    if env("MAIL_PASSWORD")
-    else "django.core.mail.backends.console.EmailBackend"
-)
+EMAIL_BACKEND = env("EMAIL_BACKEND", "core.email_backends.GmailAPIEmailBackend")
 
 # ── Reglas de negocio (app.horario.* y app.contacto.*) ──────────────
 HORARIO_APERTURA = "06:00"

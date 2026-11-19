@@ -19,6 +19,14 @@ class PerfilTests(TestCase):
         usuario.save()
         return usuario
 
+    def test_pagina_de_inicio_de_sesion_se_renderiza(self):
+        respuesta = self.client.get("/login")
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Iniciar Sesión")
+        self.assertContains(respuesta, "wilsonmontenegroodontologia@gmail.com")
+        self.assertNotContains(respuesta, "{{ CONTACTO.email }}")
+
     def test_perfil_guarda_apellido_y_conserva_nombre_completo(self):
         usuario = self.crear_usuario()
         form = PerfilForm(
