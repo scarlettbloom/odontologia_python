@@ -1,0 +1,296 @@
+/* Asistente virtual Claudio */
+:root {
+  --claudio-primary: #0b6bcb;
+  --claudio-primary-dark: #084a8c;
+  --claudio-accent: #1aa6a6;
+  --claudio-bg: #f3f7fb;
+  --claudio-surface: #ffffff;
+  --claudio-text: #1c2b3a;
+  --claudio-muted: #5b6b7c;
+  --claudio-shadow: 0 18px 40px rgba(12, 45, 84, 0.22);
+}
+
+#claudio-root {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 1080;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+#claudio-fab {
+  width: 64px;
+  height: 64px;
+  border: none;
+  border-radius: 50%;
+  background: linear-gradient(145deg, var(--claudio-primary), var(--claudio-accent));
+  color: #fff;
+  box-shadow: var(--claudio-shadow);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.55rem;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+
+#claudio-fab:hover {
+  transform: translateY(-3px) scale(1.04);
+  box-shadow: 0 22px 48px rgba(12, 45, 84, 0.3);
+}
+
+#claudio-fab .claudio-fab-label {
+  position: absolute;
+  right: 76px;
+  background: var(--claudio-text);
+  color: #fff;
+  padding: .35rem .7rem;
+  border-radius: 999px;
+  font-size: .78rem;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s ease;
+}
+
+#claudio-fab:hover .claudio-fab-label {
+  opacity: 1;
+}
+
+#claudio-panel {
+  width: min(380px, calc(100vw - 28px));
+  height: min(560px, calc(100vh - 100px));
+  background: var(--claudio-surface);
+  border-radius: 18px;
+  box-shadow: var(--claudio-shadow);
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(11, 107, 203, 0.12);
+  margin-bottom: 12px;
+}
+
+#claudio-panel.is-open {
+  display: flex;
+  animation: claudio-in .22s ease;
+}
+
+#claudio-panel.is-minimized {
+  display: none;
+}
+
+@keyframes claudio-in {
+  from { opacity: 0; transform: translateY(12px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.claudio-header {
+  background: linear-gradient(135deg, var(--claudio-primary), var(--claudio-primary-dark));
+  color: #fff;
+  padding: .85rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+
+.claudio-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .18);
+  display: grid;
+  place-items: center;
+  font-size: 1.2rem;
+  flex-shrink: 0;
+}
+
+.claudio-header-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.claudio-header-info strong {
+  display: block;
+  font-size: 1rem;
+  line-height: 1.2;
+}
+
+.claudio-header-info span {
+  font-size: .78rem;
+  opacity: .88;
+}
+
+.claudio-header-actions {
+  display: flex;
+  gap: .25rem;
+}
+
+.claudio-header-actions button {
+  border: none;
+  background: transparent;
+  color: #fff;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  cursor: pointer;
+  opacity: .9;
+}
+
+.claudio-header-actions button:hover {
+  background: rgba(255, 255, 255, .15);
+}
+
+#claudio-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem;
+  background:
+    radial-gradient(circle at top right, rgba(26, 166, 166, .08), transparent 40%),
+    var(--claudio-bg);
+  display: flex;
+  flex-direction: column;
+  gap: .65rem;
+}
+
+.claudio-msg {
+  max-width: 88%;
+  padding: .7rem .85rem;
+  border-radius: 14px;
+  font-size: .9rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+}
+
+.claudio-msg.asistente {
+  align-self: flex-start;
+  background: #fff;
+  color: var(--claudio-text);
+  border-bottom-left-radius: 4px;
+}
+
+.claudio-msg.usuario {
+  align-self: flex-end;
+  background: var(--claudio-primary);
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+
+.claudio-msg strong {
+  font-weight: 650;
+}
+
+.claudio-typing {
+  align-self: flex-start;
+  background: #fff;
+  color: var(--claudio-muted);
+  padding: .55rem .85rem;
+  border-radius: 14px;
+  font-size: .85rem;
+  display: none;
+}
+
+.claudio-typing.is-on {
+  display: inline-flex;
+  gap: .3rem;
+  align-items: center;
+}
+
+.claudio-typing span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--claudio-muted);
+  animation: claudio-dot 1s infinite ease-in-out;
+}
+
+.claudio-typing span:nth-child(2) { animation-delay: .15s; }
+.claudio-typing span:nth-child(3) { animation-delay: .3s; }
+
+@keyframes claudio-dot {
+  0%, 80%, 100% { transform: translateY(0); opacity: .45; }
+  40% { transform: translateY(-4px); opacity: 1; }
+}
+
+.claudio-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  padding: 0 .85rem .55rem;
+  background: var(--claudio-bg);
+}
+
+.claudio-suggestions button {
+  border: 1px solid rgba(11, 107, 203, .25);
+  background: #fff;
+  color: var(--claudio-primary-dark);
+  border-radius: 999px;
+  padding: .28rem .7rem;
+  font-size: .75rem;
+  cursor: pointer;
+}
+
+.claudio-suggestions button:hover {
+  background: rgba(11, 107, 203, .08);
+}
+
+.claudio-composer {
+  display: flex;
+  gap: .45rem;
+  padding: .75rem;
+  border-top: 1px solid #e5edf5;
+  background: #fff;
+}
+
+.claudio-composer textarea {
+  flex: 1;
+  resize: none;
+  border: 1px solid #d7e2ee;
+  border-radius: 12px;
+  padding: .55rem .7rem;
+  font-size: .9rem;
+  min-height: 42px;
+  max-height: 96px;
+  outline: none;
+  color: var(--claudio-text);
+}
+
+.claudio-composer textarea:focus {
+  border-color: var(--claudio-primary);
+  box-shadow: 0 0 0 3px rgba(11, 107, 203, .12);
+}
+
+.claudio-composer button[type="submit"] {
+  border: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--claudio-primary);
+  color: #fff;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.claudio-composer button[type="submit"]:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.claudio-composer button[type="submit"]:hover:not(:disabled) {
+  background: var(--claudio-primary-dark);
+}
+
+@media (max-width: 480px) {
+  #claudio-root {
+    right: 12px;
+    bottom: 12px;
+  }
+  #claudio-panel {
+    width: calc(100vw - 24px);
+    height: min(70vh, 560px);
+  }
+  #claudio-fab .claudio-fab-label {
+    display: none;
+  }
+}

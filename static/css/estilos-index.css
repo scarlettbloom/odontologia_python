@@ -408,3 +408,29 @@ footer {
         width: 95%;
     }
 }
+
+
+/* Selector y paleta del modo oscuro */
+.theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 1px solid rgba(255, 255, 255, .75);
+    border-radius: 6px;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+}
+.theme-toggle:hover, .theme-toggle:focus-visible { background: rgba(255, 255, 255, .16); }
+html[data-theme="dark"] body { background-color: #000; color: #fff; }
+html[data-theme="dark"] .title3,
+html[data-theme="dark"] .text4,
+html[data-theme="dark"] .recuadroA,
+html[data-theme="dark"] .recuadroB,
+html[data-theme="dark"] .recuadroC { color: #fff; background-color: #000; }
+html[data-theme="dark"] .text4 { color: #fff; }
+html[data-theme="dark"] .clinica { border-color: #dee2e6; }
+@media (max-width: 991px) { .menu .theme-toggle { margin: 8px auto 0; } }

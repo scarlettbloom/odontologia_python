@@ -10,16 +10,22 @@
   {% block css %}
   <link rel="stylesheet" href="{% static 'css/estilos-index.css' %}">{% endblock %}
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+  <link rel="stylesheet" href="{% static 'css/tema-oscuro.css' %}">
 </head>
 
 <body>
+  <script>
+    (function () {
+      const theme = localStorage.getItem('odontologia-theme');
+      if (theme === 'dark') document.documentElement.dataset.theme = 'dark';
+    })();
+  </script>
   <header>
     <div class="back">
       <div class="menu container">
         <img src="{% static 'img/WILSON.png' %}" width="50" height="50" class="logo"
           alt="Logo de Dr. Wilson Montenegro">
-        <input type="checkbox" id="menu"><label for="menu"><img src="{% static 'img/menu.png' %}" class="menu-icono"
-            alt="Abrir menú"></label>
+        <input type="checkbox" id="menu"><label for="menu"><img src="{% static 'img/menu.png' %}" class="menu-icono" alt="Abrir menú"></label>
         <nav class="navbar">
           <ul>
             <li><a href="/" {% if request.path == '/' %}class="active" {% endif %}>Inicio</a></li>
@@ -32,6 +38,9 @@
             <li><a href="/login" {% if request.path == '/login' %}class="active" {% endif %}>Iniciar Sesión</a></li>
           </ul>
         </nav>
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Activar modo oscuro" aria-pressed="false">
+          <i class="fa-solid fa-moon" aria-hidden="true"></i>
+        </button>
       </div>
     </div>
   </header>
@@ -58,6 +67,27 @@
       <p>&copy; 2024 - Todos los derechos reservados</p>
     </div>
   </footer>
+  <script>
+    (function () {
+      const button = document.querySelector('[data-theme-toggle]');
+      if (!button) return;
+      function syncTheme() {
+        const dark = document.documentElement.dataset.theme === 'dark';
+        button.setAttribute('aria-pressed', String(dark));
+        button.setAttribute('aria-label', dark ? 'Activar modo claro' : 'Activar modo oscuro');
+        button.innerHTML = dark
+          ? '<i class="fa-solid fa-sun" aria-hidden="true"></i>'
+          : '<i class="fa-solid fa-moon" aria-hidden="true"></i>';
+      }
+      syncTheme();
+      button.addEventListener('click', function () {
+        const dark = document.documentElement.dataset.theme !== 'dark';
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        localStorage.setItem('odontologia-theme', dark ? 'dark' : 'light');
+        syncTheme();
+      });
+    })();
+  </script>
 </body>
 
 </html>

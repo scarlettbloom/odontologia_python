@@ -1,0 +1,64 @@
+/* Cambia ?nicamente superficies claras y sus textos, conservando el dise?o. */
+html[data-theme="dark"] body { background-color: #000 !important; color: #fff; }
+html[data-theme="dark"] .text4,
+html[data-theme="dark"] .recuadroA,
+html[data-theme="dark"] .recuadroB,
+html[data-theme="dark"] .recuadroC,
+html[data-theme="dark"] .login-container,
+html[data-theme="dark"] .inicio-box,
+html[data-theme="dark"] .mapa,
+html[data-theme="dark"] .mision-box,
+html[data-theme="dark"] .vision-box,
+html[data-theme="dark"] .objetivos-box,
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .auth-card {
+  background-color: #000 !important;
+  color: #fff !important;
+}
+html[data-theme="dark"] .inicio-text p,
+html[data-theme="dark"] .mision-text p,
+html[data-theme="dark"] .vision-text p,
+html[data-theme="dark"] .objetivos-text p,
+html[data-theme="dark"] .login-container input,
+html[data-theme="dark"] .form-control,
+html[data-theme="dark"] .form-select {
+  background-color: #000 !important;
+  color: #fff !important;
+}
+html[data-theme="dark"] .login-container h2,
+html[data-theme="dark"] .inicio-text h1,
+html[data-theme="dark"] .mision-text h1,
+html[data-theme="dark"] .vision-text h1,
+html[data-theme="dark"] .objetivos-text h1,
+html[data-theme="dark"] .objetivos-text h2,
+html[data-theme="dark"] .card h3,
+html[data-theme="dark"] .card p,
+html[data-theme="dark"] .text-muted,
+html[data-theme="dark"] .text-dark { color: #fff !important; }
+html[data-theme="dark"] .table,
+html[data-theme="dark"] .table-light { --bs-table-color: #fff; --bs-table-bg: #000; --bs-table-striped-bg: #000; --bs-table-striped-color: #fff; --bs-table-hover-bg: #000; --bs-table-hover-color: #fff; }
+html[data-theme="dark"] .bg-white,
+html[data-theme="dark"] .bg-light,
+html[data-theme="dark"] .btn-light { background-color: #000 !important; color: #fff !important; }
+
+/* El bot?n de tema muestra solo el icono, con ?rea c?moda para pulsar. */
+.theme-toggle {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  flex: 0 0 40px;
+  font-size: 18px;
+}
+
+/* Mantiene visibles los controles para eliminar en fondos negros. */
+html[data-theme="dark"] button[title="Eliminar"] {
+  color: #f8f9fa !important;
+  border-color: #adb5bd !important;
+  background-color: #343a40 !important;
+}
+html[data-theme="dark"] button[title="Eliminar"]:hover,
+html[data-theme="dark"] button[title="Eliminar"]:focus-visible {
+  color: #111 !important;
+  border-color: #fff !important;
+  background-color: #f8f9fa !important;
+}

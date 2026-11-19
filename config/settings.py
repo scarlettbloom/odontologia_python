@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "citas",
     "inventario",
     "dashboard",
+    "chatbot",
 ]
 
 MIDDLEWARE = [
@@ -173,6 +174,13 @@ CONTACTO = {
     "email": "wilsonmontenegroodontologia@gmail.com",
     "direccion": "Dg. 84 #79 - 36, Engativa, Bogota, Cundinamarca, Colombia",
 }
+
+# ── Asistente Claudio (IA) ──────────────────────────────────────────
+# Sin API key funciona con NLU local (intenciones + herramientas).
+# Con CLAUDIO_API_KEY usa un LLM compatible con OpenAI (opcional).
+CLAUDIO_API_KEY = env("CLAUDIO_API_KEY", "")
+CLAUDIO_API_BASE = env("CLAUDIO_API_BASE", "https://api.openai.com/v1")
+CLAUDIO_MODEL = env("CLAUDIO_MODEL", "gpt-4o-mini")
 
 LOGGING = {
     "version": 1,

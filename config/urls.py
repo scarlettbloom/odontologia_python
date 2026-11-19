@@ -14,6 +14,7 @@ urlpatterns = [
     path("", include("citas.urls")),
     path("", include("inventario.urls")),
     path("", include("dashboard.urls")),
+    path("", include("chatbot.urls")),
 ]
 # Imágenes de productos subidas (en producción servir /uploads/ desde Nginx).
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
