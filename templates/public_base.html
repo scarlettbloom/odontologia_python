@@ -33,7 +33,7 @@
             <li><a href="/vision" {% if request.path == '/vision' %}class="active" {% endif %}>Visión</a></li>
             <li><a href="/objetivos" {% if request.path == '/objetivos' %}class="active" {% endif %}>Objetivos
                 estratégicos</a></li>
-            <li><a href="/servicios-publicos" {% if request.path == '/servicios-publicos' %}class="active" {% endif%}>Servicios</a></li>
+            <li><a href="/servicios-publicos" {% if request.path == '/servicios-publicos' %}class="active" {% endif %}>Servicios</a></li>
             <li><a href="/register" {% if request.path == '/register' %}class="active" {% endif %}>Registrarse</a></li>
             <li><a href="/login" {% if request.path == '/login' %}class="active" {% endif %}>Iniciar Sesión</a></li>
           </ul>
@@ -56,8 +56,7 @@
         <p>📍 {{ CONTACTO.direccion }}</p>
         <a href="https://wa.me/57{{ CONTACTO.telefono }}" target="_blank" rel="noopener"
           class="btn-contacto whatsapp"><i class="fab fa-whatsapp"></i>{{ CONTACTO.telefono }}</a><br>
-        <a href="mailto:{{ CONTACTO.email }}" class="btn-contacto correo"><i class="fas fa-envelope"></i>{{
-          CONTACTO.email }}</a>
+        <a href="mailto:{{ CONTACTO.email }}" class="btn-contacto correo"><i class="fas fa-envelope"></i>{{ CONTACTO.email }}</a>
       </div>
       <div class="footer-col">
         <h4>Créditos</h4>
