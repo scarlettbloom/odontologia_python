@@ -305,31 +305,10 @@ body {
 }
 
 
-/* Selector y paleta del modo oscuro */
+/* Selector de tema */
 .theme-toggle {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   padding: 8px 12px; border: 1px solid rgba(255,255,255,.75); border-radius: 6px;
   background: transparent; color: #fff; font: inherit; cursor: pointer;
 }
 .theme-toggle:hover, .theme-toggle:focus-visible { background: rgba(255,255,255,.16); }
-html[data-theme="dark"] body { background: #000; color: #fff; }
-html[data-theme="dark"] .card,
-html[data-theme="dark"] .modal-content,
-html[data-theme="dark"] .dropdown-menu,
-html[data-theme="dark"] .list-group-item,
-html[data-theme="dark"] .form-control,
-html[data-theme="dark"] .form-select,
-html[data-theme="dark"] .input-group-text { background-color: #000; color: #fff; }
-html[data-theme="dark"] .text-muted,
-html[data-theme="dark"] .form-text { color: #fff !important; }
-html[data-theme="dark"] .table { --bs-table-color: #fff; --bs-table-bg: #000; --bs-table-striped-bg: #000; --bs-table-striped-color: #fff; --bs-table-hover-bg: #000; --bs-table-hover-color: #fff; }
-html[data-theme="dark"] .bg-white,
-html[data-theme="dark"] .bg-light { background-color: #000 !important; color: #fff !important; }
-html[data-theme="dark"] .producto-thumb { background-color: #000; }
-
-html[data-theme="dark"] .btn-light,
-html[data-theme="dark"] .alert-light,
-html[data-theme="dark"] .table-light,
-html[data-theme="dark"] .text-bg-light { background-color: #000 !important; color: #fff !important; }
-html[data-theme="dark"] .text-dark,
-html[data-theme="dark"] .text-body { color: #fff !important; }

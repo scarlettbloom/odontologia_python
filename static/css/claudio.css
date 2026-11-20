@@ -294,3 +294,73 @@
     display: none;
   }
 }
+
+html[data-theme="dark"] {
+  --claudio-primary: #536d67;
+  --claudio-primary-dark: #405852;
+  --claudio-accent: #607e78;
+  --claudio-bg: #20282b;
+  --claudio-surface: #1b2226;
+  --claudio-text: #dde3e4;
+  --claudio-muted: #9da9ac;
+  --claudio-shadow: 0 18px 40px rgb(0 0 0 / 44%);
+}
+
+html[data-theme="dark"] #claudio-panel {
+  border-color: #353e42;
+}
+
+html[data-theme="dark"] .claudio-header {
+  background: linear-gradient(135deg, #354843, #405852);
+}
+
+html[data-theme="dark"] #claudio-messages {
+  background:
+    radial-gradient(circle at top right, rgb(154 171 167 / 5%), transparent 40%),
+    var(--claudio-bg);
+}
+
+html[data-theme="dark"] .claudio-msg.asistente,
+html[data-theme="dark"] .claudio-typing {
+  background: #2a3337;
+  color: var(--claudio-text);
+}
+
+html[data-theme="dark"] .claudio-msg.usuario {
+  background: #455c56;
+  color: #f0f3f2;
+}
+
+html[data-theme="dark"] .claudio-suggestions button {
+  border-color: #53645f;
+  background: #293236;
+  color: #c1d0cc;
+}
+
+html[data-theme="dark"] .claudio-suggestions button:hover {
+  background: #35433f;
+}
+
+html[data-theme="dark"] .claudio-composer {
+  border-top-color: #353e42;
+  background: var(--claudio-surface);
+}
+
+html[data-theme="dark"] .claudio-composer textarea {
+  border-color: #3b4649;
+  background: #171e21;
+  color: var(--claudio-text);
+}
+
+html[data-theme="dark"] .claudio-composer textarea::placeholder {
+  color: #879397;
+}
+
+html[data-theme="dark"] .claudio-composer textarea:focus {
+  border-color: #718c86;
+  box-shadow: 0 0 0 3px rgb(154 171 167 / 14%);
+}
+
+html[data-theme="dark"] .claudio-header-actions button:hover {
+  background: rgb(255 255 255 / 10%);
+}
