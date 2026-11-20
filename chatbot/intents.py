@@ -29,7 +29,7 @@ INTENCIONES = {
         r"\blimpieza dental\b", r"\bortodoncia\b", r"\bendodoncia\b",
     ],
     "agendar": [
-        r"\bagendar\b", r"\bcita\b", r"\breservar\b", r"\bsacar cita\b",
+        r"\bagenda(?:r|me|nos)?\b", r"\bcita\b", r"\breservar\b", r"\bsacar cita\b",
         r"\bpedir cita\b", r"\bprogramar\b", r"\bquiero una cita\b",
         r"\bnecesito una cita\b", r"\bdisponibilidad\b",
     ],
@@ -60,9 +60,9 @@ def detectar_intencion(texto: str, estado: dict | None = None) -> str:
     """Devuelve la intención dominante. Respeta flujos multi-turno en curso."""
     estado = estado or {}
     flujo = estado.get("flujo")
-    if flujo == "agendar" and estado.get("paso") in {"servicio", "fecha", "confirmar"}:
+    if flujo == "agendar" and estado.get("paso") in {"paciente", "servicio", "fecha", "confirmar"}:
         norm = _normalizar(texto)
-        if re.search(r"\b(cancelar|olvidalo|no|salir|abortar)\b", norm):
+        if re.search(r"\b(cancelar|olvidalo|no quiero|salir|abortar)\b", norm):
             return "cancelar_flujo"
         return "continuar_agendar"
     if flujo == "cancelar" and estado.get("paso") == "elegir":
@@ -76,6 +76,10 @@ def detectar_intencion(texto: str, estado: dict | None = None) -> str:
             puntuaciones.append((score, nombre))
     if not puntuaciones:
         return "desconocido"
+    # Si hay intención de agendar junto con servicios/catálogo, priorizar agendar
+    nombres = {n for _, n in puntuaciones}
+    if "agendar" in nombres and "servicios" in nombres:
+        return "agendar"
     puntuaciones.sort(key=lambda x: (-x[0], x[1]))
     return puntuaciones[0][1]
 

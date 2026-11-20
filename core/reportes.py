@@ -15,6 +15,9 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 from core.utils import fmt_dt_12
 
 CLINICA = "ODONTOLOGÍA DR. WILSON MONTENEGRO"
+DIRECCION = "Dg. 84 #79 - 36, Engativa, Bogota, Cundinamarca, Colombia"
+TELEFONO = "3185377946"
+CONTACTO = f"Dirección: {DIRECCION}  ·  Tel: {TELEFONO}"
 AZUL = colors.Color(13 / 255, 110 / 255, 253 / 255)
 AZUL_SUAVE = colors.Color(232 / 255, 242 / 255, 254 / 255)
 MIME_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -35,7 +38,9 @@ def generar_pdf(titulo, encabezados, filas, criterios=None):
                             topMargin=1.5 * cm, bottomMargin=1.5 * cm, title=titulo)
     est = getSampleStyleSheet()
     banner = ParagraphStyle("b", parent=est["Title"], textColor=colors.white, backColor=AZUL, fontSize=18, leading=26)
-    el = [Paragraph(CLINICA, banner), Paragraph(titulo, est["Heading2"]),
+    el = [Paragraph(CLINICA, banner),
+          Paragraph(CONTACTO, est["Normal"]),
+          Paragraph(titulo, est["Heading2"]),
           Paragraph(f"Generado: {datetime.now():%d/%m/%Y %H:%M}", est["Normal"])]
     if criterios:
         el.append(Paragraph("Filtros: " + " · ".join(f"<b>{k}</b>: {v}" for k, v in criterios.items()), est["Normal"]))
@@ -64,8 +69,11 @@ def generar_excel(titulo, encabezados, filas, criterios=None):
     ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=n)
     ws["A1"].font, ws["A1"].alignment = Font(bold=True, size=14, color="FFFFFF"), Alignment(horizontal="center")
     ws["A1"].fill = PatternFill("solid", fgColor="0D6EFD")
+    ws.append([CONTACTO])
+    ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=n)
+    ws["A2"].alignment = Alignment(horizontal="center", wrap_text=True)
     ws.append([titulo])
-    ws["A2"].font = Font(bold=True, size=12)
+    ws["A3"].font = Font(bold=True, size=12)
     ws.append([f"Generado: {datetime.now():%d/%m/%Y %H:%M}"])
     for k, v in (criterios or {}).items():
         ws.append([k, v])
@@ -117,6 +125,7 @@ def pdf_cita(cita):
     t.setStyle(TableStyle([("BACKGROUND", (0, 0), (0, -1), colors.Color(217 / 255, 234 / 255, 247 / 255)),
                            ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"), ("GRID", (0, 0), (-1, -1), 0.5, colors.grey)]))
     doc.build([Paragraph("ODONTOLOGIA DR. WILSON MONTENEGRO", banner), Spacer(1, 6),
+               Paragraph(CONTACTO, est["Normal"]), Spacer(1, 6),
                Paragraph("<b>Factura de Atencion Odontologica</b>", est["Heading3"]), Spacer(1, 10), t,
                Spacer(1, 15), Paragraph(f"<b>Observacion:</b> {OBS}", est["Normal"])])
     return buf.getvalue()
@@ -132,6 +141,9 @@ def excel_factura(cita):
         c.font, c.fill = Font(bold=True, size=14, color="FFFFFF"), PatternFill("solid", fgColor="4169E1")
         ws.merge_cells(start_row=ws.max_row, start_column=1, end_row=ws.max_row, end_column=2)
         c.alignment = Alignment(horizontal="center")
+    ws.append([CONTACTO])
+    ws.merge_cells(start_row=ws.max_row, start_column=1, end_row=ws.max_row, end_column=2)
+    ws.cell(row=ws.max_row, column=1).alignment = Alignment(horizontal="center", wrap_text=True)
     for etiqueta, valor in _filas_factura(cita):
         ws.append([etiqueta, valor])
         ws.cell(row=ws.max_row, column=1).font = Font(bold=True)

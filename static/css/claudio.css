@@ -16,9 +16,14 @@
   bottom: 22px;
   z-index: 1080;
   font-family: "Segoe UI", system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
 }
 
 #claudio-fab {
+  position: relative;
   width: 64px;
   height: 64px;
   border: none;
@@ -31,7 +36,12 @@
   align-items: center;
   justify-content: center;
   font-size: 1.55rem;
-  transition: transform .2s ease, box-shadow .2s ease;
+  transition: transform .2s ease, box-shadow .2s ease, opacity .18s ease;
+}
+
+#claudio-fab.is-hidden {
+  display: none !important;
+  pointer-events: none;
 }
 
 #claudio-fab:hover {
@@ -58,8 +68,8 @@
 }
 
 #claudio-panel {
-  width: min(380px, calc(100vw - 28px));
-  height: min(560px, calc(100vh - 100px));
+  width: min(420px, calc(100vw - 28px));
+  height: min(640px, calc(100vh - 48px));
   background: var(--claudio-surface);
   border-radius: 18px;
   box-shadow: var(--claudio-shadow);
@@ -67,7 +77,6 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid rgba(11, 107, 203, 0.12);
-  margin-bottom: 12px;
 }
 
 #claudio-panel.is-open {
@@ -87,10 +96,11 @@
 .claudio-header {
   background: linear-gradient(135deg, var(--claudio-primary), var(--claudio-primary-dark));
   color: #fff;
-  padding: .85rem 1rem;
+  padding: .9rem 1rem;
   display: flex;
   align-items: center;
   gap: .75rem;
+  flex-shrink: 0;
 }
 
 .claudio-avatar {
@@ -111,7 +121,7 @@
 
 .claudio-header-info strong {
   display: block;
-  font-size: 1rem;
+  font-size: 1.05rem;
   line-height: 1.2;
 }
 
@@ -122,7 +132,7 @@
 
 .claudio-header-actions {
   display: flex;
-  gap: .25rem;
+  gap: .2rem;
 }
 
 .claudio-header-actions button {
@@ -140,24 +150,32 @@
   background: rgba(255, 255, 255, .15);
 }
 
+.claudio-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(circle at top right, rgba(26, 166, 166, .08), transparent 40%),
+    var(--claudio-bg);
+}
+
 #claudio-messages {
   flex: 1;
   overflow-y: auto;
   padding: 1rem;
-  background:
-    radial-gradient(circle at top right, rgba(26, 166, 166, .08), transparent 40%),
-    var(--claudio-bg);
   display: flex;
   flex-direction: column;
-  gap: .65rem;
+  gap: .7rem;
+  min-height: 0;
 }
 
 .claudio-msg {
-  max-width: 88%;
-  padding: .7rem .85rem;
+  max-width: 90%;
+  padding: .75rem .9rem;
   border-radius: 14px;
-  font-size: .9rem;
-  line-height: 1.45;
+  font-size: .92rem;
+  line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
   box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
@@ -181,14 +199,28 @@
   font-weight: 650;
 }
 
+.claudio-msg code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: .85em;
+  background: rgba(0, 0, 0, .06);
+  padding: .05em .35em;
+  border-radius: 4px;
+}
+
+.claudio-msg.usuario code {
+  background: rgba(255, 255, 255, .18);
+}
+
 .claudio-typing {
   align-self: flex-start;
+  margin: 0 1rem .75rem;
   background: #fff;
   color: var(--claudio-muted);
   padding: .55rem .85rem;
   border-radius: 14px;
   font-size: .85rem;
   display: none;
+  width: fit-content;
 }
 
 .claudio-typing.is-on {
@@ -217,8 +249,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: .4rem;
-  padding: 0 .85rem .55rem;
+  padding: .55rem .85rem;
   background: var(--claudio-bg);
+  border-top: 1px solid rgba(11, 107, 203, .08);
+  flex-shrink: 0;
 }
 
 .claudio-suggestions button {
@@ -226,9 +260,10 @@
   background: #fff;
   color: var(--claudio-primary-dark);
   border-radius: 999px;
-  padding: .28rem .7rem;
-  font-size: .75rem;
+  padding: .32rem .75rem;
+  font-size: .76rem;
   cursor: pointer;
+  transition: background .15s ease;
 }
 
 .claudio-suggestions button:hover {
@@ -238,9 +273,11 @@
 .claudio-composer {
   display: flex;
   gap: .45rem;
-  padding: .75rem;
+  padding: .8rem;
   border-top: 1px solid #e5edf5;
   background: #fff;
+  flex-shrink: 0;
+  align-items: flex-end;
 }
 
 .claudio-composer textarea {
@@ -248,12 +285,14 @@
   resize: none;
   border: 1px solid #d7e2ee;
   border-radius: 12px;
-  padding: .55rem .7rem;
-  font-size: .9rem;
-  min-height: 42px;
-  max-height: 96px;
+  padding: .6rem .75rem;
+  font-size: .92rem;
+  min-height: 44px;
+  max-height: 110px;
   outline: none;
   color: var(--claudio-text);
+  line-height: 1.35;
+  font-family: inherit;
 }
 
 .claudio-composer textarea:focus {
@@ -263,13 +302,14 @@
 
 .claudio-composer button[type="submit"] {
   border: none;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
   background: var(--claudio-primary);
   color: #fff;
   cursor: pointer;
   flex-shrink: 0;
+  transition: background .15s ease;
 }
 
 .claudio-composer button[type="submit"]:disabled {
@@ -283,13 +323,27 @@
 
 @media (max-width: 480px) {
   #claudio-root {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    align-items: stretch;
+  }
+
+  #claudio-root:not(.is-chat-open) {
     right: 12px;
     bottom: 12px;
+    left: auto;
+    align-items: flex-end;
   }
+
   #claudio-panel {
-    width: calc(100vw - 24px);
-    height: min(70vh, 560px);
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: none;
   }
+
   #claudio-fab .claudio-fab-label {
     display: none;
   }
@@ -314,7 +368,7 @@ html[data-theme="dark"] .claudio-header {
   background: linear-gradient(135deg, #354843, #405852);
 }
 
-html[data-theme="dark"] #claudio-messages {
+html[data-theme="dark"] .claudio-body {
   background:
     radial-gradient(circle at top right, rgb(154 171 167 / 5%), transparent 40%),
     var(--claudio-bg);
@@ -329,6 +383,11 @@ html[data-theme="dark"] .claudio-typing {
 html[data-theme="dark"] .claudio-msg.usuario {
   background: #455c56;
   color: #f0f3f2;
+}
+
+html[data-theme="dark"] .claudio-suggestions {
+  border-top-color: #353e42;
+  background: var(--claudio-bg);
 }
 
 html[data-theme="dark"] .claudio-suggestions button {

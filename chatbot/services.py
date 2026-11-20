@@ -169,6 +169,8 @@ def herramienta_navegacion(usuario, tema: str = "") -> str:
             f"1. Ve a **Citas**: {rutas['citas']}\n"
             "2. Completa paciente, servicio, fecha/hora y estado\n"
             "3. Guarda\n\n"
+            "También puedo agendarla yo por este chat: indícame el **paciente** "
+            "(nombre, correo o «cliente #ID»), el servicio, la fecha y la hora.\n"
             "Recuerda: no se permiten solapamientos ni horarios fuera de 6:00 AM – 8:00 PM."
         )
     if "cancel" in tema_n:
@@ -261,22 +263,95 @@ def _cliente_de(usuario):
     return Cliente.objects.filter(usuario_id=usuario.pk).first()
 
 
+def _es_staff(usuario) -> bool:
+    return usuario.rol in (Rol.ADMINISTRADOR, Rol.EMPLEADO)
+
+
+def _lista_pacientes_corta(limite: int = 12) -> str:
+    clientes = list(
+        Cliente.objects.select_related("usuario")
+        .filter(usuario__isnull=False)
+        .order_by("usuario__name")[:limite]
+    )
+    if not clientes:
+        return "No hay pacientes registrados todavía."
+    lineas = []
+    for c in clientes:
+        nombre = c.usuario.name if c.usuario else f"Cliente {c.pk}"
+        email = f" — {c.usuario.email}" if c.usuario and c.usuario.email else ""
+        lineas.append(f"• #{c.pk} — {nombre}{email}")
+    return "\n".join(lineas)
+
+
 def _buscar_cliente_por_texto(texto: str):
+    """Resuelve paciente por #id cliente, id usuario, correo o nombre."""
     norm = intents._normalizar(texto or "")
     m = re.search(r"\b(?:cliente|paciente)\s*#?\s*(\d+)\b", norm) or re.search(r"\b#(\d+)\b", norm)
     if m:
-        return Cliente.objects.filter(pk=int(m.group(1))).select_related("usuario").first()
+        cid = int(m.group(1))
+        por_pk = Cliente.objects.filter(pk=cid).select_related("usuario").first()
+        if por_pk:
+            return por_pk
+        por_usuario = Cliente.objects.filter(usuario_id=cid).select_related("usuario").first()
+        if por_usuario:
+            return por_usuario
+
+    m_email = re.search(r"\b[\w.+-]+@[\w.-]+\.\w+\b", (texto or "").lower())
+    if m_email:
+        por_email = (
+            Cliente.objects.select_related("usuario")
+            .filter(usuario__email__iexact=m_email.group(0))
+            .first()
+        )
+        if por_email:
+            return por_email
+
     candidatos = Cliente.objects.select_related("usuario").filter(usuario__isnull=False)
     mejor, score = None, 0
     for c in candidatos:
         nombre = intents._normalizar(c.usuario.name or "")
-        if not nombre:
+        email = intents._normalizar(c.usuario.email or "")
+        if not nombre and not email:
             continue
-        if nombre in norm or (len(nombre) > 3 and nombre.split()[0] in norm):
-            sc = len(nombre)
+        if nombre and (nombre in norm or norm in nombre):
+            sc = len(nombre) + 10
             if sc > score:
                 mejor, score = c, sc
+            continue
+        if email and email in norm:
+            if 20 > score:
+                mejor, score = c, 20
+            continue
+        tokens = [t for t in nombre.split() if len(t) > 2]
+        if tokens:
+            hits = sum(1 for t in tokens if t in norm)
+            if hits and hits >= max(1, (len(tokens) + 1) // 2):
+                sc = hits * 5 + len(nombre)
+                if sc > score:
+                    mejor, score = c, sc
     return mejor
+
+
+def _asignar_paciente(estado: dict, cli: Cliente) -> dict:
+    estado["cliente_id"] = cli.pk
+    estado["cliente_nombre"] = cli.usuario.name if cli.usuario else f"Cliente #{cli.pk}"
+    return estado
+
+
+def _resumen_agendar(estado: dict, fecha: datetime | None = None) -> str:
+    lineas = ["Resumen de la cita:"]
+    if estado.get("cliente_nombre"):
+        lineas.append(f"• Paciente: {estado['cliente_nombre']} (#{estado.get('cliente_id')})")
+    lineas.append(f"• Servicio: {estado.get('servicio_nombre') or '-'}")
+    if fecha is not None:
+        lineas.append(f"• Fecha: {fmt_dt_12(fecha)}")
+    elif estado.get("fecha_iso"):
+        try:
+            lineas.append(f"• Fecha: {fmt_dt_12(datetime.fromisoformat(estado['fecha_iso']))}")
+        except ValueError:
+            lineas.append(f"• Fecha: {estado['fecha_iso']}")
+    lineas.append("\n¿Confirmas el agendamiento? (sí / no)")
+    return "\n".join(lineas)
 
 
 def _agendar_para_usuario(usuario, servicio_id: int, fecha: datetime, cliente_id: int | None = None):
@@ -285,9 +360,51 @@ def _agendar_para_usuario(usuario, servicio_id: int, fecha: datetime, cliente_id
     if not cliente_id:
         raise BusinessError(
             "Como administrador/empleado necesito el paciente. "
-            "Indica el nombre o ID del cliente, o agenda desde el módulo de Citas."
+            "Indica el nombre, correo o «cliente #ID»."
         )
     return citas_svc.agendar(fecha, servicio_id, cliente_id)
+
+
+def _pedir_paciente(estado: dict, conv: Conversacion, extra: str = "") -> str:
+    estado["flujo"] = "agendar"
+    estado["paso"] = "paciente"
+    conv.estado = estado
+    conv.save(update_fields=["estado", "actualizada_en"])
+    msg = (
+        "Para agendar como administrador/empleado necesito el **paciente**.\n"
+        "Indica su nombre, correo o «cliente #ID».\n\n"
+        f"Pacientes recientes:\n{_lista_pacientes_corta()}"
+    )
+    if extra:
+        return f"{extra}\n\n{msg}"
+    return msg
+
+
+def _avanzar_tras_servicio(estado: dict, conv: Conversacion, servicio, texto: str) -> str:
+    estado["servicio_id"] = servicio.pk
+    estado["servicio_nombre"] = servicio.nombre
+    estado["paso"] = "fecha"
+    fecha = intents.extraer_fecha(texto)
+    if fecha and fecha.hour == 0 and fecha.minute == 0 and not intents.extraer_hora(texto):
+        estado["fecha_parcial"] = fecha.date().isoformat()
+        conv.estado = estado
+        conv.save(update_fields=["estado", "actualizada_en"])
+        return (
+            f"Perfecto, servicio **{servicio.nombre}**. "
+            f"¿A qué hora el {fecha.strftime('%d/%m/%Y')}? (ej. 10:00 o 3 pm)"
+        )
+    if fecha and (intents.extraer_hora(texto) or fecha.hour or fecha.minute):
+        estado["fecha_iso"] = fecha.isoformat(timespec="minutes")
+        estado["paso"] = "confirmar"
+        conv.estado = estado
+        conv.save(update_fields=["estado", "actualizada_en"])
+        return _resumen_agendar(estado, fecha)
+    conv.estado = estado
+    conv.save(update_fields=["estado", "actualizada_en"])
+    return (
+        f"Servicio **{servicio.nombre}** seleccionado. "
+        "Indica fecha y hora (ej. «mañana a las 10», «25/11/2026 15:00»)."
+    )
 
 
 def _flujo_agendar(usuario, conv: Conversacion, texto: str) -> str:
@@ -296,6 +413,7 @@ def _flujo_agendar(usuario, conv: Conversacion, texto: str) -> str:
     paso = estado.get("paso", "servicio")
     servicios = list(Servicio.objects.order_by("nombre"))
     norm = intents._normalizar(texto)
+    staff = _es_staff(usuario)
 
     if re.search(r"\b(cancelar|olvidalo|no quiero|salir|abortar)\b", norm) and paso != "confirmar":
         conv.estado = {}
@@ -303,22 +421,59 @@ def _flujo_agendar(usuario, conv: Conversacion, texto: str) -> str:
         return "De acuerdo, cancelé el agendamiento. ¿En qué más te ayudo?"
 
     # Staff: capturar paciente si lo mencionan en cualquier paso
-    if usuario.rol != Rol.CLIENTE and not estado.get("cliente_id"):
+    if staff and not estado.get("cliente_id"):
         cli = _buscar_cliente_por_texto(texto)
         if cli:
-            estado["cliente_id"] = cli.pk
-            estado["cliente_nombre"] = cli.usuario.name if cli.usuario else str(cli.pk)
+            _asignar_paciente(estado, cli)
 
-    if paso == "servicio":
-        if usuario.rol != Rol.CLIENTE and not estado.get("cliente_id"):
-            estado["paso"] = "paciente"
+    if paso == "paciente":
+        if not estado.get("cliente_id"):
+            cli = _buscar_cliente_por_texto(texto)
+            if not cli:
+                conv.estado = estado
+                conv.save(update_fields=["estado", "actualizada_en"])
+                return (
+                    "No encontré ese paciente. Prueba con el nombre completo, el correo "
+                    "o «cliente #ID».\n\n"
+                    f"Pacientes disponibles:\n{_lista_pacientes_corta()}"
+                )
+            _asignar_paciente(estado, cli)
+        # Continuar según lo que ya tengamos capturado
+        if estado.get("servicio_id") and estado.get("fecha_iso"):
+            estado["paso"] = "confirmar"
             conv.estado = estado
             conv.save(update_fields=["estado", "actualizada_en"])
             return (
-                "Para agendar desde el panel interno necesito el **paciente**. "
-                "Indica su nombre o «cliente #ID»."
+                f"Paciente **{estado['cliente_nombre']}** anotado.\n\n"
+                + _resumen_agendar(estado)
             )
+        if estado.get("servicio_id"):
+            estado["paso"] = "fecha"
+            conv.estado = estado
+            conv.save(update_fields=["estado", "actualizada_en"])
+            return (
+                f"Paciente **{estado['cliente_nombre']}**. "
+                "Indica fecha y hora (ej. «mañana a las 10»)."
+            )
+        estado["paso"] = "servicio"
+        conv.estado = estado
+        conv.save(update_fields=["estado", "actualizada_en"])
+        if not servicios:
+            conv.estado = {}
+            conv.save(update_fields=["estado", "actualizada_en"])
+            return "No hay servicios registrados en el sistema todavía."
+        lista = "\n".join(f"{i}. {s.nombre} ({_fmt_precio(s.costo)})" for i, s in enumerate(servicios, 1))
+        return (
+            f"Paciente **{estado['cliente_nombre']}** seleccionado.\n"
+            f"¿Qué servicio deseas agendar?\n{lista}"
+        )
+
+    if paso == "servicio":
+        if staff and not estado.get("cliente_id"):
+            return _pedir_paciente(estado, conv)
         servicio = intents.coincidir_servicio(texto, servicios)
+        if not servicio and estado.get("servicio_id"):
+            servicio = next((s for s in servicios if s.pk == estado["servicio_id"]), None)
         if not servicio:
             if not servicios:
                 conv.estado = {}
@@ -329,35 +484,11 @@ def _flujo_agendar(usuario, conv: Conversacion, texto: str) -> str:
             conv.estado = estado
             conv.save(update_fields=["estado", "actualizada_en"])
             return f"¿Qué servicio deseas agendar? Elige un número o nómbralo:\n{lista}"
-        estado["servicio_id"] = servicio.pk
-        estado["servicio_nombre"] = servicio.nombre
-        estado["paso"] = "fecha"
-        fecha = intents.extraer_fecha(texto)
-        if fecha and fecha.hour == 0 and fecha.minute == 0 and not intents.extraer_hora(texto):
-            estado["fecha_parcial"] = fecha.date().isoformat()
-            conv.estado = estado
-            conv.save(update_fields=["estado", "actualizada_en"])
-            return (
-                f"Perfecto, servicio **{servicio.nombre}**. "
-                f"¿A qué hora el {fecha.strftime('%d/%m/%Y')}? (ej. 10:00 o 3 pm)"
-            )
-        if fecha and (intents.extraer_hora(texto) or fecha.hour or fecha.minute):
-            estado["fecha_iso"] = fecha.isoformat(timespec="minutes")
-            estado["paso"] = "confirmar"
-            conv.estado = estado
-            conv.save(update_fields=["estado", "actualizada_en"])
-            return (
-                f"Resumen:\n• Servicio: {servicio.nombre}\n• Fecha: {fmt_dt_12(fecha)}\n\n"
-                "¿Confirmas el agendamiento? (sí / no)"
-            )
-        conv.estado = estado
-        conv.save(update_fields=["estado", "actualizada_en"])
-        return (
-            f"Servicio **{servicio.nombre}** seleccionado. "
-            "Indica fecha y hora (ej. «mañana a las 10», «25/11/2026 15:00»)."
-        )
+        return _avanzar_tras_servicio(estado, conv, servicio, texto)
 
     if paso == "fecha":
+        if staff and not estado.get("cliente_id"):
+            return _pedir_paciente(estado, conv)
         fecha = intents.extraer_fecha(texto)
         parcial = estado.get("fecha_parcial")
         if parcial and not fecha:
@@ -378,7 +509,6 @@ def _flujo_agendar(usuario, conv: Conversacion, texto: str) -> str:
             conv.estado = estado
             conv.save(update_fields=["estado", "actualizada_en"])
             return f"¿A qué hora el {fecha.strftime('%d/%m/%Y')}?"
-        # Si vino solo hora y hay parcial
         if intents.extraer_hora(texto) and parcial and (not fecha or fecha.date().isoformat() != parcial):
             d = datetime.fromisoformat(parcial)
             h = intents.extraer_hora(texto)
@@ -388,32 +518,47 @@ def _flujo_agendar(usuario, conv: Conversacion, texto: str) -> str:
         estado.pop("fecha_parcial", None)
         conv.estado = estado
         conv.save(update_fields=["estado", "actualizada_en"])
-        return (
-            f"Resumen:\n• Servicio: {estado.get('servicio_nombre')}\n"
-            f"• Fecha: {fmt_dt_12(fecha)}\n\n¿Confirmas el agendamiento? (sí / no)"
-        )
+        return _resumen_agendar(estado, fecha)
 
     if paso == "confirmar":
+        if staff and not estado.get("cliente_id"):
+            # Si en la confirmación aún no hay paciente, pedirlo sin perder el resto
+            return _pedir_paciente(estado, conv, "Antes de confirmar falta el paciente.")
         if re.search(r"\b(si|sí|ok|okay|confirmo|dale|acepto|claro)\b", norm):
             try:
                 fecha = datetime.fromisoformat(estado["fecha_iso"])
-                cita = _agendar_para_usuario(usuario, int(estado["servicio_id"]), fecha)
+                cita = _agendar_para_usuario(
+                    usuario,
+                    int(estado["servicio_id"]),
+                    fecha,
+                    estado.get("cliente_id"),
+                )
             except BusinessError as e:
+                # Si falta paciente, no borrar el progreso: pedirlo
+                if staff and not estado.get("cliente_id"):
+                    return _pedir_paciente(estado, conv, str(e))
                 conv.estado = {}
                 conv.save(update_fields=["estado", "actualizada_en"])
+                rutas = _rutas_por_rol(usuario.rol)
                 return (
                     f"No pude registrar la cita: {e}\n\n"
-                    "Puedes intentar con otra fecha/hora o revisar disponibilidad en Mis Citas."
+                    f"Puedes intentar con otra fecha/hora o revisar disponibilidad en {rutas['citas']}."
                 )
             except Exception:
                 logger.exception("Error agendando desde Claudio")
                 conv.estado = {}
                 conv.save(update_fields=["estado", "actualizada_en"])
                 return "Ocurrió un error al registrar la cita. Inténtalo de nuevo en unos momentos."
+            paciente_txt = ""
+            if cita.cliente_id and getattr(cita.cliente, "usuario", None):
+                paciente_txt = f"• Paciente: {cita.cliente.usuario.name}\n"
+            elif estado.get("cliente_nombre"):
+                paciente_txt = f"• Paciente: {estado['cliente_nombre']}\n"
             conv.estado = {}
             conv.save(update_fields=["estado", "actualizada_en"])
             return (
                 f"¡Listo! Cita **#{cita.pk}** agendada.\n"
+                f"{paciente_txt}"
                 f"• Servicio: {cita.servicio.nombre if cita.servicio else '-'}\n"
                 f"• Fecha: {fmt_dt_12(cita.fecha_entrada)}\n"
                 f"• Estado: {cita.estado}\n\n"
@@ -423,6 +568,14 @@ def _flujo_agendar(usuario, conv: Conversacion, texto: str) -> str:
             conv.estado = {}
             conv.save(update_fields=["estado", "actualizada_en"])
             return "Agendamiento cancelado. ¿Quieres intentar con otra fecha o servicio?"
+        # Si escribe un paciente en este paso, capturarlo y re-mostrar resumen
+        if staff:
+            cli = _buscar_cliente_por_texto(texto)
+            if cli:
+                _asignar_paciente(estado, cli)
+                conv.estado = estado
+                conv.save(update_fields=["estado", "actualizada_en"])
+                return _resumen_agendar(estado)
         return "Responde **sí** para confirmar o **no** para cancelar."
 
     conv.estado = {}
@@ -484,25 +637,50 @@ def _intentar_agendar_directo(usuario, conv: Conversacion, texto: str) -> str | 
     servicios = list(Servicio.objects.order_by("nombre"))
     servicio = intents.coincidir_servicio(texto, servicios)
     fecha = intents.extraer_fecha(texto)
+    staff = _es_staff(usuario)
+    estado: dict = {"flujo": "agendar"}
+
+    if staff:
+        cli = _buscar_cliente_por_texto(texto)
+        if cli:
+            _asignar_paciente(estado, cli)
+
     if servicio and fecha and intents.extraer_hora(texto):
-        conv.estado = {
-            "flujo": "agendar",
-            "paso": "confirmar",
+        estado.update({
             "servicio_id": servicio.pk,
             "servicio_nombre": servicio.nombre,
             "fecha_iso": fecha.isoformat(timespec="minutes"),
-        }
+        })
+        if staff and not estado.get("cliente_id"):
+            return _pedir_paciente(estado, conv, "Anoté servicio y fecha.")
+        estado["paso"] = "confirmar"
+        conv.estado = estado
         conv.save(update_fields=["estado", "actualizada_en"])
-        return (
-            f"Resumen:\n• Servicio: {servicio.nombre}\n• Fecha: {fmt_dt_12(fecha)}\n\n"
-            "¿Confirmas el agendamiento? (sí / no)"
-        )
-    if servicio or fecha:
-        estado = {"flujo": "agendar", "paso": "servicio"}
+        return _resumen_agendar(estado, fecha)
+
+    if servicio or fecha or (staff and estado.get("cliente_id")):
+        if staff and not estado.get("cliente_id"):
+            if servicio:
+                estado["servicio_id"] = servicio.pk
+                estado["servicio_nombre"] = servicio.nombre
+            if fecha:
+                if intents.extraer_hora(texto):
+                    estado["fecha_iso"] = fecha.isoformat(timespec="minutes")
+                else:
+                    estado["fecha_parcial"] = fecha.date().isoformat()
+            return _pedir_paciente(estado, conv)
+
         if servicio:
             estado["servicio_id"] = servicio.pk
             estado["servicio_nombre"] = servicio.nombre
             estado["paso"] = "fecha"
+        else:
+            estado["paso"] = "servicio"
+        if fecha:
+            if intents.extraer_hora(texto):
+                estado["fecha_iso"] = fecha.isoformat(timespec="minutes")
+            else:
+                estado["fecha_parcial"] = fecha.date().isoformat()
         conv.estado = estado
         conv.save(update_fields=["estado", "actualizada_en"])
         if servicio and not fecha:
@@ -511,15 +689,13 @@ def _intentar_agendar_directo(usuario, conv: Conversacion, texto: str) -> str | 
                 "Indica fecha y hora (ej. «mañana a las 10»)."
             )
         if fecha and not servicio:
-            if intents.extraer_hora(texto):
-                estado["fecha_iso"] = fecha.isoformat(timespec="minutes")
-            else:
-                estado["fecha_parcial"] = fecha.date().isoformat()
             estado["paso"] = "servicio"
             conv.estado = estado
             conv.save(update_fields=["estado", "actualizada_en"])
             lista = "\n".join(f"{i}. {s.nombre}" for i, s in enumerate(servicios, 1))
             return f"Fecha anotada. ¿Qué servicio deseas?\n{lista}"
+        if servicio and fecha and not intents.extraer_hora(texto):
+            return f"¿A qué hora el {fecha.strftime('%d/%m/%Y')}?"
     return None
 
 
@@ -644,21 +820,31 @@ def _llamar_llm(usuario, conv: Conversacion, texto: str, historial_msgs: list) -
             if accion == "agendar":
                 sid = data.get("servicio_id")
                 fecha_iso = data.get("fecha_iso")
+                estado = {
+                    "flujo": "agendar",
+                    "servicio_id": int(sid) if sid else None,
+                    "servicio_nombre": next((s.nombre for s in servicios if sid and s.pk == int(sid)), str(sid or "")),
+                    "fecha_iso": fecha_iso,
+                }
+                estado = {k: v for k, v in estado.items() if v is not None and v != ""}
+                if _es_staff(usuario):
+                    cli = _buscar_cliente_por_texto(texto)
+                    cid = data.get("cliente_id")
+                    if cli:
+                        _asignar_paciente(estado, cli)
+                    elif cid:
+                        cli2 = Cliente.objects.filter(pk=int(cid)).select_related("usuario").first()
+                        if cli2:
+                            _asignar_paciente(estado, cli2)
+                    if not estado.get("cliente_id"):
+                        return _pedir_paciente(estado, conv, "Anoté los datos de la cita.")
                 if sid and fecha_iso:
-                    conv.estado = {
-                        "flujo": "agendar",
-                        "paso": "confirmar",
-                        "servicio_id": int(sid),
-                        "servicio_nombre": next((s.nombre for s in servicios if s.pk == int(sid)), str(sid)),
-                        "fecha_iso": fecha_iso,
-                    }
+                    estado["paso"] = "confirmar"
+                    conv.estado = estado
                     conv.save(update_fields=["estado", "actualizada_en"])
                     fecha = datetime.fromisoformat(fecha_iso)
-                    return (
-                        f"Resumen:\n• Servicio: {conv.estado['servicio_nombre']}\n"
-                        f"• Fecha: {fmt_dt_12(fecha)}\n\n¿Confirmas el agendamiento? (sí / no)"
-                    )
-                return content if not isinstance(data, dict) else "¿Me indics servicio, fecha y hora para agendar?"
+                    return _resumen_agendar(estado, fecha)
+                return content if not isinstance(data, dict) else "¿Me indicas servicio, fecha y hora para agendar?"
     except (json.JSONDecodeError, TypeError, ValueError, KeyError):
         pass
     return content

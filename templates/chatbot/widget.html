@@ -1,8 +1,8 @@
 {% load static %}
 {% if user.is_authenticated %}
-<link rel="stylesheet" href="{% static 'css/claudio.css' %}?v=2">
+<link rel="stylesheet" href="{% static 'css/claudio.css' %}?v=3">
 <div id="claudio-root" aria-live="polite">
-  <div id="claudio-panel" class="is-minimized" role="dialog" aria-label="Chat con Claudio">
+  <div id="claudio-panel" class="is-minimized" role="dialog" aria-label="Chat con Claudio" aria-hidden="true">
     <div class="claudio-header">
       <div class="claudio-avatar" aria-hidden="true"><i class="fa-solid fa-tooth"></i></div>
       <div class="claudio-header-info">
@@ -16,18 +16,31 @@
         <button type="button" id="claudio-minimize" title="Minimizar" aria-label="Minimizar chat">
           <i class="fa-solid fa-minus"></i>
         </button>
+        <button type="button" id="claudio-close" title="Cerrar" aria-label="Cerrar chat">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
       </div>
     </div>
-    <div id="claudio-messages"></div>
-    <div id="claudio-typing" class="claudio-typing" aria-hidden="true">
-      <span></span><span></span><span></span>
+    <div class="claudio-body">
+      <div id="claudio-messages"></div>
+      <div id="claudio-typing" class="claudio-typing" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </div>
     </div>
     <div class="claudio-suggestions" id="claudio-suggestions">
+      {% if user.rol == "administrador" or user.rol == "empleado" %}
+      <button type="button" data-sugerencia="Quiero agendar una cita">Agendar cita</button>
+      <button type="button" data-sugerencia="¿Qué servicios ofrecen?">Servicios</button>
+      <button type="button" data-sugerencia="¿Cómo agendo una cita?">Cómo agendar</button>
+      <button type="button" data-sugerencia="Guía de navegación">Guía</button>
+      <button type="button" data-sugerencia="¿Cuál es el horario y contacto?">Contacto</button>
+      {% else %}
       <button type="button" data-sugerencia="¿Qué servicios ofrecen?">Servicios</button>
       <button type="button" data-sugerencia="Quiero agendar una cita">Agendar cita</button>
       <button type="button" data-sugerencia="¿Cómo agendo una cita?">Cómo agendar</button>
       <button type="button" data-sugerencia="Ver mis citas">Mis citas</button>
       <button type="button" data-sugerencia="¿Cuál es el horario y contacto?">Contacto</button>
+      {% endif %}
     </div>
     <form id="claudio-form" class="claudio-composer" autocomplete="off">
       <textarea id="claudio-input" rows="1" placeholder="Escribe tu consulta…" maxlength="2000" required></textarea>
@@ -39,5 +52,5 @@
     <i class="fa-solid fa-comments"></i>
   </button>
 </div>
-<script src="{% static 'js/claudio.js' %}"></script>
+<script src="{% static 'js/claudio.js' %}?v=3"></script>
 {% endif %}
