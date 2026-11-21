@@ -3,6 +3,7 @@ from email.parser import BytesParser
 from email.policy import default
 from unittest.mock import Mock, patch
 
+import requests
 from django.core.exceptions import ImproperlyConfigured
 from django.core.mail import EmailMultiAlternatives
 from django.test import SimpleTestCase, override_settings
@@ -58,3 +59,29 @@ class GmailAPIEmailBackendTests(SimpleTestCase):
 
         with self.assertRaisesMessage(ImproperlyConfigured, "GMAIL_API_REFRESH_TOKEN"):
             GmailAPIEmailBackend().send_messages([message])
+
+    @patch("core.email_backends.requests.post")
+    def test_oauth_error_code_is_reported_without_response_secrets(self, post):
+        response = Mock()
+        response.status_code = 401
+        response.json.return_value = {
+            "error": "unauthorized_client",
+            "error_description": "sensitive response text",
+        }
+        response.raise_for_status.side_effect = requests.HTTPError(response=response)
+        post.return_value = response
+
+        message = EmailMultiAlternatives(
+            "Asunto",
+            "Texto",
+            "sender@gmail.com",
+            ["recipient@example.com"],
+        )
+
+        with self.assertRaisesRegex(
+            requests.HTTPError,
+            r"Google OAuth token refresh failed with HTTP 401 \(error=unauthorized_client\)",
+        ) as raised:
+            GmailAPIEmailBackend().send_messages([message])
+
+        self.assertNotIn("sensitive response text", str(raised.exception))

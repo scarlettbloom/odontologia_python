@@ -29,6 +29,29 @@ html[data-theme="dark"] body {
   color: var(--dw-text);
 }
 
+.navbar .nav-link:hover,
+.navbar .nav-link.active {
+  background-color: rgb(255 255 255 / 15%);
+  color: #fff !important;
+}
+
+html:not([data-theme="dark"]) .public-navbar .navbar-nav .nav-link:not(.btn) {
+  color: rgb(255 255 255 / 90%);
+}
+
+html:not([data-theme="dark"]) .public-navbar .navbar-nav .nav-link.btn-light {
+  border-color: #fff;
+  background-color: #fff;
+  color: #0d6efd !important;
+}
+
+html:not([data-theme="dark"]) .public-navbar .navbar-nav .nav-link.btn-light:hover,
+html:not([data-theme="dark"]) .public-navbar .navbar-nav .nav-link.btn-light.active {
+  border-color: #eaf2ff;
+  background-color: #eaf2ff;
+  color: #0a58ca !important;
+}
+
 html[data-theme="dark"] .navbar.bg-primary,
 html[data-theme="dark"] .back,
 html[data-theme="dark"] .menu .navbar {
@@ -104,6 +127,7 @@ html[data-theme="dark"] .card h3,
 html[data-theme="dark"] .card p,
 html[data-theme="dark"] .text-dark,
 html[data-theme="dark"] .text-body,
+html[data-theme="dark"] .title,
 html[data-theme="dark"] .title3,
 html[data-theme="dark"] .login-container h2,
 html[data-theme="dark"] .inicio-text h1,
@@ -122,7 +146,8 @@ html[data-theme="dark"] .form-text {
 html[data-theme="dark"] .inicio-text p,
 html[data-theme="dark"] .mision-text p,
 html[data-theme="dark"] .vision-text p,
-html[data-theme="dark"] .objetivos-text p {
+html[data-theme="dark"] .objetivos-text p,
+html[data-theme="dark"] .objetivos-text ul {
   background-color: var(--dw-surface-raised);
   border-left-color: var(--dw-accent);
   color: var(--dw-text);
@@ -189,6 +214,24 @@ html[data-theme="dark"] .login-container button:hover {
 
 html[data-theme="dark"] .login-container p a {
   color: var(--dw-accent);
+}
+
+html[data-theme="dark"] .login-container .google-login-button {
+  border-color: rgb(255 255 255 / 65%);
+  background-color: transparent;
+  color: var(--dw-text);
+}
+
+html[data-theme="dark"] .login-container .google-login-button:hover,
+html[data-theme="dark"] .login-container .google-login-button:focus-visible {
+  border-color: #fff;
+  background-color: rgb(255 255 255 / 8%);
+  color: #fff;
+}
+
+html[data-theme="dark"] .login-container .google-login-button:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 75%);
+  outline-offset: 2px;
 }
 
 html[data-theme="dark"] .form-alert-success {
@@ -279,6 +322,16 @@ html[data-theme="dark"] .btn-outline-primary {
   --bs-btn-hover-border-color: #536d67;
 }
 
+html[data-theme="dark"] .btn-cancelar-cita {
+  --bs-btn-color: #f0b5b9;
+  --bs-btn-border-color: #c76b73;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: #784047;
+  --bs-btn-hover-border-color: #784047;
+  --bs-btn-active-bg: #6c383e;
+  --bs-btn-active-border-color: #6c383e;
+}
+
 html[data-theme="dark"] .text-primary {
   color: var(--dw-accent) !important;
 }
@@ -303,6 +356,33 @@ html[data-theme="dark"] .producto-thumb,
 html[data-theme="dark"] .producto-card-img {
   background-color: var(--dw-surface-raised);
   border-color: var(--dw-border);
+}
+
+html:not([data-theme="dark"]) .theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  flex: 0 0 40px;
+  border: 0;
+  border-radius: 50%;
+  background-color: rgb(255 255 255 / 5%);
+  color: #fff;
+  font-size: 18px;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+html:not([data-theme="dark"]) .theme-toggle:hover,
+html:not([data-theme="dark"]) .theme-toggle:focus-visible {
+  background-color: rgb(255 255 255 / 12%);
+  color: #fff;
+}
+
+html:not([data-theme="dark"]) .theme-toggle:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 75%);
+  outline-offset: 2px;
 }
 
 html[data-theme="dark"] .theme-toggle {
