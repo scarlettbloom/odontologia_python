@@ -6,6 +6,10 @@ from django.http import HttpResponse
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.chart import BarChart, Reference
+from openpyxl.chart.label import DataLabelList
+from openpyxl.chart.marker import DataPoint
+from openpyxl.chart.shapes import GraphicalProperties
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
@@ -99,6 +103,152 @@ def respuesta_reporte(formato, titulo, encabezados, filas, criterios, nombre):
     contenido = (generar_pdf if es_pdf else generar_excel)(titulo, encabezados, filas, criterios)
     r = HttpResponse(contenido, content_type="application/pdf" if es_pdf else MIME_XLSX)
     r["Content-Disposition"] = f'attachment; filename="{nombre}.{"pdf" if es_pdf else "xlsx"}"'
+    return r
+
+
+def generar_excel_estadisticas(titulo, encabezados, filas, criterios=None):
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Estadísticas"
+    ws.sheet_view.showGridLines = False
+    ws.freeze_panes = "A7"
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 1
+    ws.page_setup.orientation = "landscape"
+    ws.print_area = "A1:F20"
+
+    borde = Side(style="thin", color="BBBBBB")
+    ws.append([CLINICA])
+    ws.merge_cells("A1:F1")
+    ws["A1"].font = Font(bold=True, size=16, color="FFFFFF")
+    ws["A1"].fill = PatternFill("solid", fgColor="1F4E78")
+    ws["A1"].alignment = Alignment(horizontal="center", vertical="center")
+    ws.row_dimensions[1].height = 28
+
+    ws.append([CONTACTO])
+    ws.merge_cells("A2:F2")
+    ws["A2"].alignment = Alignment(horizontal="center", wrap_text=True)
+    ws.append([titulo])
+    ws.merge_cells("A3:F3")
+    ws["A3"].font = Font(bold=True, size=15, color="1F4E78")
+    ws["A3"].alignment = Alignment(horizontal="center")
+    ws.append([f"Generado: {datetime.now():%d/%m/%Y %H:%M}"])
+    ws.merge_cells(start_row=ws.max_row, start_column=1, end_row=ws.max_row, end_column=6)
+    ws["A4"].alignment = Alignment(horizontal="right")
+    ws["A4"].font = Font(size=9, color="666666")
+
+    fila_criterios = ws.max_row + 1
+    for k, v in (criterios or {}).items():
+        ws.append([k, v])
+    ws.append([])
+
+    encabezado_fila = ws.max_row + 1
+    ws.append(list(encabezados))
+    for c in ws[encabezado_fila]:
+        c.font = Font(bold=True, color="FFFFFF", size=11)
+        c.fill = PatternFill("solid", fgColor="1F4E78")
+        c.alignment = Alignment(horizontal="center", vertical="center")
+        c.border = Border(top=borde, bottom=borde, left=borde, right=borde)
+    ws.row_dimensions[encabezado_fila].height = 22
+
+    for fila in filas:
+        ws.append(list(fila))
+
+    ultima_fila = ws.max_row
+    for fila in ws.iter_rows(min_row=encabezado_fila, max_row=ws.max_row, min_col=1, max_col=2):
+        for c in fila:
+            c.border = Border(top=borde, bottom=borde, left=borde, right=borde)
+
+    ws.column_dimensions["A"].width = 34
+    ws.column_dimensions["B"].width = 24
+    ws.column_dimensions["C"].width = 3
+    ws.column_dimensions["D"].width = 16
+    ws.column_dimensions["E"].width = 16
+    ws.column_dimensions["F"].width = 16
+
+    # Resaltar visualmente cada tipo de indicador.
+    for fila in range(encabezado_fila + 1, ultima_fila + 1):
+        etiqueta = str(ws.cell(fila, 1).value)
+        if etiqueta == "Ingresos (citas atendidas)":
+            for c in ws.iter_cols(min_col=1, max_col=2, min_row=fila, max_row=fila):
+                c[0].font = Font(bold=True)
+                c[0].fill = PatternFill("solid", fgColor="D1E7DD")
+            ws.cell(fila, 2).alignment = Alignment(horizontal="right")
+        else:
+            ws.cell(fila, 2).alignment = Alignment(horizontal="center")
+            ws.cell(fila, 2).font = Font(bold=True)
+
+    # Gráfico de barras exclusivo para las cantidades de citas.
+    grafico = BarChart()
+    grafico.type = "col"
+    grafico.style = 10
+    grafico.title = "Cantidad de citas por estado"
+    grafico.y_axis.title = "Número de citas"
+    grafico.height = 9
+    grafico.width = 15
+    grafico.style = 10
+    grafico.y_axis.majorGridlines = None
+    tabla_grafico_fila = ultima_fila + 3
+    ws.cell(tabla_grafico_fila, 1, "Estado")
+    ws.cell(tabla_grafico_fila, 2, "Cantidad")
+    for c in (ws.cell(tabla_grafico_fila, 1), ws.cell(tabla_grafico_fila, 2)):
+        c.font = Font(bold=True, color="FFFFFF")
+        c.fill = PatternFill("solid", fgColor="0D6EFD")
+        c.border = Border(top=borde, bottom=borde, left=borde, right=borde)
+        c.alignment = Alignment(horizontal="center")
+
+    colores = ["0D6EFD", "FFC107", "198754", "DC3545"]
+    etiquetas = ["Total de citas", "Pendientes", "Atendidas", "Canceladas"]
+    valores = [fila[1] for fila in filas[:4]]
+    for i, (etiqueta, valor) in enumerate(zip(etiquetas, valores)):
+        fila = tabla_grafico_fila + i + 1
+        ws.cell(fila, 1, etiqueta)
+        ws.cell(fila, 2, int(valor))
+        for c in (ws.cell(fila, 1), ws.cell(fila, 2)):
+            c.border = Border(top=borde, bottom=borde, left=borde, right=borde)
+        ws.cell(fila, 2).alignment = Alignment(horizontal="center")
+
+    datos = Reference(ws, min_col=2, min_row=tabla_grafico_fila, max_row=tabla_grafico_fila + 4)
+    categorias = Reference(ws, min_col=1, min_row=tabla_grafico_fila + 1, max_row=tabla_grafico_fila + 4)
+    grafico.add_data(datos, titles_from_data=True, from_rows=False)
+    grafico.set_categories(categorias)
+    grafico.dataLabels = DataLabelList()
+    grafico.dataLabels.showVal = True
+    grafico.dataLabels.showLegendKey = False
+    grafico.dataLabels.showCatName = False
+    grafico.dataLabels.showSerName = False
+    grafico.dataLabels.dLblPos = "inEnd"
+    grafico.dataLabels.position = "inEnd"
+    grafico.dataLabels.delete = False
+    grafico.legend = None
+    grafico.gapWidth = 55
+    colores = ["0D6EFD", "FFC107", "198754", "DC3545"]
+    grafico.series[0].data_points = [
+        DataPoint(idx=i, spPr=GraphicalProperties(solidFill=color))
+        for i, color in enumerate(colores)
+    ]
+    ws.add_chart(grafico, "D5")
+
+    ws.freeze_panes = "A" + str(encabezado_fila + 1)
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def respuesta_estadisticas(formato, titulo, encabezados, filas, criterios, nombre):
+    es_pdf = formato.lower() == "pdf"
+    if es_pdf:
+        contenido = generar_pdf(titulo, encabezados, filas, criterios)
+        content_type = "application/pdf"
+        extension = "pdf"
+    else:
+        contenido = generar_excel_estadisticas(titulo, encabezados, filas, criterios)
+        content_type = MIME_XLSX
+        extension = "xlsx"
+    r = HttpResponse(contenido, content_type=content_type)
+    r["Content-Disposition"] = f'attachment; filename="{nombre}.{extension}"'
     return r
 
 

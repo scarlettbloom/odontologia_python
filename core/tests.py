@@ -259,6 +259,15 @@ class Flujos(Base):
         self.assertEqual((r.context["stats"].total_citas, r.context["stats"].ingresos), (1, Decimal("120000")))
         self.assertContains(self.client.get("/empleado/dashboard?anio=2020"), "no puede ser anterior")
 
+    def test_reportes_dashboard(self):
+        self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
+        r = self.client.get("/admin/dashboard/reporte/pdf?anio=2026")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "application/pdf")
+        r = self.client.get("/admin/dashboard/reporte/excel?anio=2026")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("spreadsheetml", r["Content-Type"])
+
     def test_paginas_publicas(self):
         for ruta in ("/", "/mision", "/vision", "/objetivos", "/servicios-publicos", "/servicios/publicos", "/login", "/register"):
             self.assertEqual(self.client.get(ruta).status_code, 200, ruta)

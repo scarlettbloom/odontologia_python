@@ -6,10 +6,22 @@
 {% block content %}
 <div class="container py-4">
 
-    <h2 class="mb-4">
-        <i class="fa-solid fa-chart-line text-primary"></i>
-        Panel de Estadísticas
-    </h2>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <h2 class="mb-0">
+            <i class="fa-solid fa-chart-line text-primary"></i>
+            Panel de Estadísticas
+        </h2>
+        <div class="d-flex gap-2">
+            <a href="{% if user.rol == 'administrador' %}/admin/dashboard/reporte/pdf{% else %}/empleado/dashboard/reporte/pdf{% endif %}?anio={{ stats.anio }}{% if stats.mes %}&amp;mes={{ stats.mes }}{% endif %}"
+               class="btn btn-outline-danger btn-sm">
+                <i class="fa-solid fa-file-pdf"></i> PDF
+            </a>
+            <a href="{% if user.rol == 'administrador' %}/admin/dashboard/reporte/excel{% else %}/empleado/dashboard/reporte/excel{% endif %}?anio={{ stats.anio }}{% if stats.mes %}&amp;mes={{ stats.mes }}{% endif %}"
+               class="btn btn-outline-success btn-sm">
+                <i class="fa-solid fa-file-excel"></i> Excel
+            </a>
+        </div>
+    </div>
 
     <form method="get" class="row g-2 mb-4">
 
