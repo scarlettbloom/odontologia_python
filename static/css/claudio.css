@@ -253,6 +253,8 @@
   background: var(--claudio-bg);
   border-top: 1px solid rgba(11, 107, 203, .08);
   flex-shrink: 0;
+  max-height: 7.2rem;
+  overflow-y: auto;
 }
 
 .claudio-suggestions button {

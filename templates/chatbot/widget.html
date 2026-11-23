@@ -1,6 +1,6 @@
 {% load static %}
 {% if user.is_authenticated %}
-<link rel="stylesheet" href="{% static 'css/claudio.css' %}?v=3">
+<link rel="stylesheet" href="{% static 'css/claudio.css' %}?v=4">
 <div id="claudio-root" aria-live="polite">
   <div id="claudio-panel" class="is-minimized" role="dialog" aria-label="Chat con Claudio" aria-hidden="true">
     <div class="claudio-header">
@@ -28,17 +28,19 @@
       </div>
     </div>
     <div class="claudio-suggestions" id="claudio-suggestions">
-      {% if user.rol == "administrador" or user.rol == "empleado" %}
       <button type="button" data-sugerencia="Quiero agendar una cita">Agendar cita</button>
-      <button type="button" data-sugerencia="¿Qué servicios ofrecen?">Servicios</button>
       <button type="button" data-sugerencia="¿Cómo agendo una cita?">Cómo agendar</button>
-      <button type="button" data-sugerencia="Guía de navegación">Guía</button>
+      <button type="button" data-sugerencia="Quiero cancelar una cita">Cancelar cita</button>
+      <button type="button" data-sugerencia="Quiero actualizar una cita">Actualizar cita</button>
+      <button type="button" data-sugerencia="Cancelar la acción actual" title="Detiene lo que Claudio está haciendo ahora, sin modificar citas">Cancelar</button>
+      {% if user.rol == "administrador" or user.rol == "empleado" %}
+      <button type="button" data-sugerencia="¿Qué servicios ofrecen?">Servicios</button>
+      <button type="button" data-sugerencia="Guía para usar el chatbot">Guía</button>
       <button type="button" data-sugerencia="¿Cuál es el horario y contacto?">Contacto</button>
       {% else %}
       <button type="button" data-sugerencia="¿Qué servicios ofrecen?">Servicios</button>
-      <button type="button" data-sugerencia="Quiero agendar una cita">Agendar cita</button>
-      <button type="button" data-sugerencia="¿Cómo agendo una cita?">Cómo agendar</button>
       <button type="button" data-sugerencia="Ver mis citas">Mis citas</button>
+      <button type="button" data-sugerencia="Guía para usar el chatbot">Guía</button>
       <button type="button" data-sugerencia="¿Cuál es el horario y contacto?">Contacto</button>
       {% endif %}
     </div>
@@ -52,5 +54,5 @@
     <i class="fa-solid fa-comments"></i>
   </button>
 </div>
-<script src="{% static 'js/claudio.js' %}?v=3"></script>
+<script src="{% static 'js/claudio.js' %}?v=4"></script>
 {% endif %}
