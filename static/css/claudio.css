@@ -366,6 +366,11 @@ html[data-theme="dark"] #claudio-panel {
   border-color: #353e42;
 }
 
+html[data-theme="dark"] #claudio-fab .claudio-fab-label {
+  background: linear-gradient(145deg, var(--claudio-primary), var(--claudio-accent));
+  color: #fff;
+}
+
 html[data-theme="dark"] .claudio-header {
   background: linear-gradient(135deg, #354843, #405852);
 }
