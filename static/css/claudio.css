@@ -323,6 +323,15 @@
   background: var(--claudio-primary-dark);
 }
 
+.claudio-cancel-hint {
+  padding: 0 .8rem .65rem;
+  background: #fff;
+  color: var(--claudio-muted);
+  font-size: .72rem;
+  text-align: center;
+  flex-shrink: 0;
+}
+
 @media (max-width: 480px) {
   #claudio-root {
     right: 0;
@@ -404,6 +413,10 @@ html[data-theme="dark"] .claudio-suggestions button:hover {
 
 html[data-theme="dark"] .claudio-composer {
   border-top-color: #353e42;
+  background: var(--claudio-surface);
+}
+
+html[data-theme="dark"] .claudio-cancel-hint {
   background: var(--claudio-surface);
 }
 
