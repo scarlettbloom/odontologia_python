@@ -41,5 +41,18 @@ def dashboard_reporte(request, panel, formato):
         ["Canceladas", stats.canceladas],
         ["Ingresos (citas atendidas)", reportes.moneda(stats.ingresos)],
     ]
+    detalle_citas = []
+    for cita in services.citas_atendidas(stats.anio, stats.mes):
+        usuario = cita.cliente.usuario if cita.cliente and cita.cliente.usuario else None
+        paciente = " ".join(filter(None, [usuario.name, usuario.apellido])) if usuario else "-"
+        detalle_citas.append([
+            cita.pk,
+            cita.fecha_entrada,
+            paciente,
+            cita.servicio.nombre if cita.servicio else "-",
+            cita.servicio.costo if cita.servicio else 0,
+        ])
     nombre = f"estadisticas_{stats.anio}" + (f"_{stats.mes:02d}" if stats.mes else "")
-    return reportes.respuesta_estadisticas(formato, "Reporte de estadísticas", encabezados, filas, criterios, nombre)
+    return reportes.respuesta_estadisticas(
+        formato, "Reporte de estadísticas", encabezados, filas, criterios, nombre, detalle_citas
+    )

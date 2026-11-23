@@ -106,17 +106,15 @@ def respuesta_reporte(formato, titulo, encabezados, filas, criterios, nombre):
     return r
 
 
-def generar_excel_estadisticas(titulo, encabezados, filas, criterios=None):
+def generar_excel_estadisticas(titulo, encabezados, filas, criterios=None, detalle_citas=None):
     wb = Workbook()
     ws = wb.active
     ws.title = "Estadísticas"
-    ws.sheet_view.showGridLines = False
-    ws.freeze_panes = "A7"
+    ws.sheet_view.showGridLines = True
     ws.sheet_properties.pageSetUpPr.fitToPage = True
     ws.page_setup.fitToWidth = 1
-    ws.page_setup.fitToHeight = 1
+    ws.page_setup.fitToHeight = 0
     ws.page_setup.orientation = "landscape"
-    ws.print_area = "A1:F20"
 
     borde = Side(style="thin", color="BBBBBB")
     ws.append([CLINICA])
@@ -141,11 +139,9 @@ def generar_excel_estadisticas(titulo, encabezados, filas, criterios=None):
     fila_criterios = ws.max_row + 1
     for k, v in (criterios or {}).items():
         ws.append([k, v])
-    ws.append([])
-
     encabezado_fila = ws.max_row + 1
     ws.append(list(encabezados))
-    for c in ws[encabezado_fila]:
+    for c in (ws.cell(encabezado_fila, 1), ws.cell(encabezado_fila, 2)):
         c.font = Font(bold=True, color="FFFFFF", size=11)
         c.fill = PatternFill("solid", fgColor="1F4E78")
         c.alignment = Alignment(horizontal="center", vertical="center")
@@ -155,26 +151,27 @@ def generar_excel_estadisticas(titulo, encabezados, filas, criterios=None):
     for fila in filas:
         ws.append(list(fila))
 
-    ultima_fila = ws.max_row
-    for fila in ws.iter_rows(min_row=encabezado_fila, max_row=ws.max_row, min_col=1, max_col=2):
+    ultima_fila_resumen = ws.max_row
+    for fila in ws.iter_rows(min_row=encabezado_fila, max_row=ultima_fila_resumen, min_col=1, max_col=2):
         for c in fila:
             c.border = Border(top=borde, bottom=borde, left=borde, right=borde)
 
     ws.column_dimensions["A"].width = 34
     ws.column_dimensions["B"].width = 24
     ws.column_dimensions["C"].width = 3
-    ws.column_dimensions["D"].width = 16
-    ws.column_dimensions["E"].width = 16
-    ws.column_dimensions["F"].width = 16
+    for col in ("D", "E", "F", "G", "H", "I", "J", "K"):
+        ws.column_dimensions[col].width = 14
 
     # Resaltar visualmente cada tipo de indicador.
-    for fila in range(encabezado_fila + 1, ultima_fila + 1):
+    for fila in range(encabezado_fila + 1, ultima_fila_resumen + 1):
         etiqueta = str(ws.cell(fila, 1).value)
         if etiqueta == "Ingresos (citas atendidas)":
-            for c in ws.iter_cols(min_col=1, max_col=2, min_row=fila, max_row=fila):
-                c[0].font = Font(bold=True)
-                c[0].fill = PatternFill("solid", fgColor="D1E7DD")
+            for col in (1, 2):
+                c = ws.cell(fila, col)
+                c.font = Font(bold=True)
+                c.fill = PatternFill("solid", fgColor="D1E7DD")
             ws.cell(fila, 2).alignment = Alignment(horizontal="right")
+            ws.cell(fila, 2).number_format = '"$"#,##0.00'
         else:
             ws.cell(fila, 2).alignment = Alignment(horizontal="center")
             ws.cell(fila, 2).font = Font(bold=True)
@@ -187,31 +184,11 @@ def generar_excel_estadisticas(titulo, encabezados, filas, criterios=None):
     grafico.y_axis.title = "Número de citas"
     grafico.height = 9
     grafico.width = 15
-    grafico.style = 10
     grafico.y_axis.majorGridlines = None
-    tabla_grafico_fila = ultima_fila + 3
-    ws.cell(tabla_grafico_fila, 1, "Estado")
-    ws.cell(tabla_grafico_fila, 2, "Cantidad")
-    for c in (ws.cell(tabla_grafico_fila, 1), ws.cell(tabla_grafico_fila, 2)):
-        c.font = Font(bold=True, color="FFFFFF")
-        c.fill = PatternFill("solid", fgColor="0D6EFD")
-        c.border = Border(top=borde, bottom=borde, left=borde, right=borde)
-        c.alignment = Alignment(horizontal="center")
-
     colores = ["0D6EFD", "FFC107", "198754", "DC3545"]
-    etiquetas = ["Total de citas", "Pendientes", "Atendidas", "Canceladas"]
-    valores = [fila[1] for fila in filas[:4]]
-    for i, (etiqueta, valor) in enumerate(zip(etiquetas, valores)):
-        fila = tabla_grafico_fila + i + 1
-        ws.cell(fila, 1, etiqueta)
-        ws.cell(fila, 2, int(valor))
-        for c in (ws.cell(fila, 1), ws.cell(fila, 2)):
-            c.border = Border(top=borde, bottom=borde, left=borde, right=borde)
-        ws.cell(fila, 2).alignment = Alignment(horizontal="center")
-
-    datos = Reference(ws, min_col=2, min_row=tabla_grafico_fila, max_row=tabla_grafico_fila + 4)
-    categorias = Reference(ws, min_col=1, min_row=tabla_grafico_fila + 1, max_row=tabla_grafico_fila + 4)
-    grafico.add_data(datos, titles_from_data=True, from_rows=False)
+    datos = Reference(ws, min_col=2, min_row=encabezado_fila + 1, max_row=encabezado_fila + 4)
+    categorias = Reference(ws, min_col=1, min_row=encabezado_fila + 1, max_row=encabezado_fila + 4)
+    grafico.add_data(datos, titles_from_data=False, from_rows=False)
     grafico.set_categories(categorias)
     grafico.dataLabels = DataLabelList()
     grafico.dataLabels.showVal = True
@@ -228,23 +205,71 @@ def generar_excel_estadisticas(titulo, encabezados, filas, criterios=None):
         DataPoint(idx=i, spPr=GraphicalProperties(solidFill=color))
         for i, color in enumerate(colores)
     ]
-    ws.add_chart(grafico, "D5")
+    fila_detalle_titulo = max(ultima_fila_resumen + 3, encabezado_fila + 23)
+    ws.add_chart(grafico, "D7")
 
-    ws.freeze_panes = "A" + str(encabezado_fila + 1)
+    ws.merge_cells(start_row=fila_detalle_titulo, start_column=1, end_row=fila_detalle_titulo, end_column=5)
+    titulo_detalle = ws.cell(fila_detalle_titulo, 1, "Detalle de ingresos por cita atendida")
+    titulo_detalle.font = Font(bold=True, size=12, color="FFFFFF")
+    titulo_detalle.fill = PatternFill("solid", fgColor="1F4E78")
+    titulo_detalle.alignment = Alignment(horizontal="left", vertical="center")
+    ws.row_dimensions[fila_detalle_titulo].height = 22
+
+    fila_encabezado_detalle = fila_detalle_titulo + 1
+    encabezados_detalle = ["ID cita", "Fecha", "Paciente", "Servicio", "Precio individual"]
+    for col, encabezado in enumerate(encabezados_detalle, 1):
+        celda = ws.cell(fila_encabezado_detalle, col, encabezado)
+        celda.font = Font(bold=True, color="FFFFFF")
+        celda.fill = PatternFill("solid", fgColor="5B9BD5")
+        celda.alignment = Alignment(horizontal="center", vertical="center")
+        celda.border = Border(top=borde, bottom=borde, left=borde, right=borde)
+
+    primera_fila_detalle = fila_encabezado_detalle + 1
+    for num_fila, detalle in enumerate(detalle_citas or [], primera_fila_detalle):
+        for col, valor in enumerate(detalle, 1):
+            celda = ws.cell(num_fila, col, valor)
+            celda.border = Border(top=borde, bottom=borde, left=borde, right=borde)
+            if col == 2:
+                celda.number_format = "dd/mm/yyyy hh:mm"
+            elif col == 5:
+                celda.number_format = '"$"#,##0.00'
+                celda.alignment = Alignment(horizontal="right")
+        if (num_fila - primera_fila_detalle) % 2:
+            for col in range(1, 6):
+                ws.cell(num_fila, col).fill = PatternFill("solid", fgColor="EAF2F8")
+
+    ultima_fila_detalle = primera_fila_detalle + len(detalle_citas or []) - 1
+    fila_total = max(primera_fila_detalle, ultima_fila_detalle + 1)
+    ws.cell(fila_total, 4, "Total de ingresos detallados")
+    ws.cell(fila_total, 5, f"=SUM(E{primera_fila_detalle}:E{ultima_fila_detalle})" if detalle_citas else "=0")
+    for col in (4, 5):
+        celda = ws.cell(fila_total, col)
+        celda.font = Font(bold=True)
+        celda.fill = PatternFill("solid", fgColor="D1E7DD")
+        celda.border = Border(top=borde, bottom=borde, left=borde, right=borde)
+    ws.cell(fila_total, 5).number_format = '"$"#,##0.00'
+    ws.cell(fila_total, 5).alignment = Alignment(horizontal="right")
+
+    ws.column_dimensions["A"].width = 13
+    ws.column_dimensions["B"].width = 21
+    ws.column_dimensions["C"].width = 28
+    ws.column_dimensions["D"].width = 28
+    ws.column_dimensions["E"].width = 21
+    ws.print_area = f"A1:K{fila_total}"
 
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
 
 
-def respuesta_estadisticas(formato, titulo, encabezados, filas, criterios, nombre):
+def respuesta_estadisticas(formato, titulo, encabezados, filas, criterios, nombre, detalle_citas=None):
     es_pdf = formato.lower() == "pdf"
     if es_pdf:
         contenido = generar_pdf(titulo, encabezados, filas, criterios)
         content_type = "application/pdf"
         extension = "pdf"
     else:
-        contenido = generar_excel_estadisticas(titulo, encabezados, filas, criterios)
+        contenido = generar_excel_estadisticas(titulo, encabezados, filas, criterios, detalle_citas)
         content_type = MIME_XLSX
         extension = "xlsx"
     r = HttpResponse(contenido, content_type=content_type)

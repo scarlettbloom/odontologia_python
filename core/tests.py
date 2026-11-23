@@ -1,4 +1,5 @@
 """Pruebas de las reglas de negocio migradas desde Spring (citas, usuarios, inventario, seguridad)."""
+from io import BytesIO
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -6,6 +7,7 @@ import bcrypt
 from django.core import mail
 from django.test import Client, TestCase
 from django.utils import timezone
+from openpyxl import load_workbook
 
 from accounts import services as usuarios
 from accounts.models import Cliente, Rol, Usuario
@@ -261,12 +263,24 @@ class Flujos(Base):
 
     def test_reportes_dashboard(self):
         self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
-        r = self.client.get("/admin/dashboard/reporte/pdf?anio=2026")
+        cita = citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        Cita.objects.filter(pk=cita.pk).update(estado=EstadoCita.ATENDIDA)
+        ruta = f"/admin/dashboard/reporte/"
+        r = self.client.get(f"{ruta}pdf?anio={cita.fecha_entrada.year}")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r["Content-Type"], "application/pdf")
-        r = self.client.get("/admin/dashboard/reporte/excel?anio=2026")
+        r = self.client.get(f"{ruta}excel?anio={cita.fecha_entrada.year}")
         self.assertEqual(r.status_code, 200)
         self.assertIn("spreadsheetml", r["Content-Type"])
+        hoja = load_workbook(BytesIO(r.content), data_only=False).active
+        self.assertTrue(hoja.sheet_view.showGridLines)
+        self.assertEqual(hoja["A7"].value, "Métrica")
+        self.assertIsNone(hoja["C7"].fill.fill_type)
+        fila_cita = next(f for f in range(1, hoja.max_row + 1) if hoja.cell(f, 1).value == cita.pk)
+        self.assertEqual(hoja.cell(fila_cita, 3).value, self.u1.name)
+        self.assertEqual(hoja.cell(fila_cita, 4).value, self.servicio.nombre)
+        self.assertEqual(hoja.cell(fila_cita, 5).value, self.servicio.costo)
+        self.assertTrue(str(hoja.cell(fila_cita + 1, 5).value).startswith("=SUM("))
 
     def test_paginas_publicas(self):
         for ruta in ("/", "/mision", "/vision", "/objetivos", "/servicios-publicos", "/servicios/publicos", "/login", "/register"):
