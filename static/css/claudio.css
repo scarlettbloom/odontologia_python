@@ -253,6 +253,8 @@
   background: var(--claudio-bg);
   border-top: 1px solid rgba(11, 107, 203, .08);
   flex-shrink: 0;
+  max-height: 7.2rem;
+  overflow-y: auto;
 }
 
 .claudio-suggestions button {
@@ -321,6 +323,15 @@
   background: var(--claudio-primary-dark);
 }
 
+.claudio-cancel-hint {
+  padding: 0 .8rem .65rem;
+  background: #fff;
+  color: var(--claudio-muted);
+  font-size: .72rem;
+  text-align: center;
+  flex-shrink: 0;
+}
+
 @media (max-width: 480px) {
   #claudio-root {
     right: 0;
@@ -364,6 +375,11 @@ html[data-theme="dark"] #claudio-panel {
   border-color: #353e42;
 }
 
+html[data-theme="dark"] #claudio-fab .claudio-fab-label {
+  background: linear-gradient(145deg, var(--claudio-primary), var(--claudio-accent));
+  color: #fff;
+}
+
 html[data-theme="dark"] .claudio-header {
   background: linear-gradient(135deg, #354843, #405852);
 }
@@ -402,6 +418,10 @@ html[data-theme="dark"] .claudio-suggestions button:hover {
 
 html[data-theme="dark"] .claudio-composer {
   border-top-color: #353e42;
+  background: var(--claudio-surface);
+}
+
+html[data-theme="dark"] .claudio-cancel-hint {
   background: var(--claudio-surface);
 }
 

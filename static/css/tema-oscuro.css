@@ -75,6 +75,24 @@ html[data-theme="dark"] .menu .navbar ul li a.active {
   color: var(--dw-accent-hover) !important;
 }
 
+/* Mantiene los elementos del menú de perfil legibles y sin el azul de Bootstrap. */
+html[data-theme="dark"] .navbar .dropdown-menu .dropdown-item {
+  color: var(--dw-text);
+}
+
+html[data-theme="dark"] .navbar .dropdown-menu .dropdown-item:hover {
+  background-color: var(--dw-surface-raised) !important;
+  color: #fff !important;
+}
+
+html[data-theme="dark"] .navbar .dropdown-menu .dropdown-item:focus,
+html[data-theme="dark"] .navbar .dropdown-menu .dropdown-item:active,
+html[data-theme="dark"] .navbar .dropdown-menu .dropdown-item:focus-visible {
+  background-color: #365b49 !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+
 html[data-theme="dark"] footer {
   width: 100%;
   margin-top: auto;

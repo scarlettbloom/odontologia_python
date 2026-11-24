@@ -207,6 +207,17 @@ def eliminar(id_cita):
     obtener(id_cita).delete()
 
 
+def _marcar_cancelada(cita):
+    if cita.estado not in (EstadoCita.PENDIENTE, EstadoCita.CONFIRMADA):
+        raise BusinessError("Esta cita no se puede cancelar.")
+    cita.estado = EstadoCita.CANCELADA
+    cita.save(update_fields=["estado"])
+    from core import emails
+
+    emails.enviar_cancelacion_cita(cita)
+    return cita
+
+
 def cancelar_como_cliente(id_cita, usuario_id):
     """PENDIENTE: sin restricción. CONFIRMADA: hasta 2 horas antes. ATENDIDA/CANCELADA: no se puede."""
     cita = obtener(id_cita)
@@ -215,15 +226,15 @@ def cancelar_como_cliente(id_cita, usuario_id):
         if timezone.now() > cita.fecha_entrada - timedelta(hours=2):
             raise BusinessError(
                 "Solo se puede cancelar una cita hasta 2 horas antes de la cita, cualquier duda contacte al 318 5377946.")
-    elif cita.estado != EstadoCita.PENDIENTE:
-        raise BusinessError("Esta cita no se puede cancelar.")
-    cita.estado = EstadoCita.CANCELADA
-    cita.save(update_fields=["estado"])
-    from core import emails
+    return _marcar_cancelada(cita)
 
     emails.enviar_cancelacion_cita(cita)
     emails.enviar_aviso_cancelacion_equipo(cita)
     return cita
+
+def cancelar_como_staff(id_cita):
+    """Administrador o empleado: cancela la cita de cualquier paciente, sin la regla de 2 horas."""
+    return _marcar_cancelada(obtener(id_cita))
 
 
 @transaction.atomic

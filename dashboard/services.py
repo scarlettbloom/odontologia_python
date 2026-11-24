@@ -21,14 +21,25 @@ class Estadisticas:
     mes: int | None
 
 
-def obtener_estadisticas(anio, mes=None):
+def _citas_periodo(anio, mes=None):
     mes = mes if mes and 1 <= mes <= 12 else None
     if mes:
         desde = datetime(anio, mes, 1)
         hasta = datetime(anio, mes, calendar.monthrange(anio, mes)[1], 23, 59, 59)
     else:
         desde, hasta = datetime(anio, 1, 1), datetime(anio, 12, 31, 23, 59, 59)
-    qs = Cita.objects.filter(fecha_entrada__range=(desde, hasta))
+    return Cita.objects.filter(fecha_entrada__range=(desde, hasta)), mes
+
+
+def citas_atendidas(anio, mes=None):
+    qs, _ = _citas_periodo(anio, mes)
+    return qs.filter(estado=EstadoCita.ATENDIDA).select_related(
+        "cliente__usuario", "servicio"
+    ).order_by("fecha_entrada", "pk")
+
+
+def obtener_estadisticas(anio, mes=None):
+    qs, mes = _citas_periodo(anio, mes)
     conteos = {e["estado"]: e["n"] for e in qs.values("estado").annotate(n=Count("pk"))}
     ingresos = qs.filter(estado=EstadoCita.ATENDIDA).aggregate(t=Coalesce(Sum("servicio__costo"), Decimal(0)))["t"]
     return Estadisticas(
