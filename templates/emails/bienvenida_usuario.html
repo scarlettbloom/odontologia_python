@@ -1,0 +1,16 @@
+{% extends "emails/base.html" %}
+{% block contenido %}
+<h2 style="margin-top:0;">¡Bienvenido, {{ nombre }}!</h2>
+<p>Tu cuenta se creó correctamente. Ya puedes ingresar al sistema como <strong>{{ rol }}</strong> con estos datos:</p>
+<table style="width:100%;border-collapse:collapse;margin:16px 0;">
+  <tr>
+    <td style="padding:8px;background:#e9f5ee;"><strong>Correo</strong></td>
+    <td style="padding:8px;">{{ email }}</td>
+  </tr>
+  <tr>
+    <td style="padding:8px;background:#e9f5ee;"><strong>Contraseña</strong></td>
+    <td style="padding:8px;">{{ password }}</td>
+  </tr>
+</table>
+<p>Por seguridad, te recomendamos cambiar la contraseña después de iniciar sesión.</p>
+{% endblock %}

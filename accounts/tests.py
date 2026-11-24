@@ -1,3 +1,4 @@
+from django.core import mail
 from django.test import TestCase
 
 from core.exceptions import BusinessError
@@ -56,6 +57,26 @@ class PerfilTests(TestCase):
         usuario.refresh_from_db()
         self.assertEqual(usuario.name, "Nombre Apellido")
         self.assertEqual(usuario.apellido, "Apellido")
+
+    def test_crear_usuario_envia_bienvenida_segun_rol(self):
+        for rol in (Rol.EMPLEADO, Rol.ADMINISTRADOR, Rol.CLIENTE):
+            with self.subTest(rol=rol):
+                mail.outbox.clear()
+                email = f"{rol}@example.com"
+                with self.captureOnCommitCallbacks(execute=True):
+                    crear("Nombre Nuevo", email, "3001234567", rol, "Clave123!segura")
+
+                self.assertEqual(len(mail.outbox), 1)
+                mensaje = mail.outbox[0]
+                self.assertEqual(mensaje.to, [email])
+                contenido = mensaje.alternatives[0][0]
+                if rol == Rol.CLIENTE:
+                    self.assertIn("¡Bienvenido, Nombre Nuevo!", contenido)
+                    self.assertNotIn("Clave123!segura", contenido)
+                else:
+                    self.assertIn(Rol(rol).label, contenido)
+                    self.assertIn(email, contenido)
+                    self.assertIn("Clave123!segura", contenido)
 
     def test_cambiar_contrasena_requiere_contrasena_actual(self):
         usuario = self.crear_usuario()

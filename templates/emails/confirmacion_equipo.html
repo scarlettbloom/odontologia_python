@@ -1,0 +1,33 @@
+{% extends "emails/base.html" %}
+{% block header %}
+<div style="background:#198754;color:#ffffff;padding:30px;text-align:center;">
+  <h1 style="margin:0;font-size:28px;">Dr. Wilson Montenegro</h1>
+  <p style="margin:8px 0 0;font-size:15px;">Odontología General y Especializada</p>
+</div>
+{% endblock %}
+{% block contenido %}
+<h2 style="margin-top:0;">Cita confirmada para un cliente</h2>
+<p>La cita de <strong>{{ nombre }}</strong> fue confirmada. Datos de la cita:</p>
+<table style="width:100%;border-collapse:collapse;margin:16px 0;">
+  <tr>
+    <td style="padding:8px;background:#e9f5ee;"><strong>Correo del cliente</strong></td>
+    <td style="padding:8px;">{{ email }}</td>
+  </tr>
+  <tr>
+    <td style="padding:8px;background:#e9f5ee;"><strong>Servicio</strong></td>
+    <td style="padding:8px;">{{ servicio }}</td>
+  </tr>
+  <tr>
+    <td style="padding:8px;background:#e9f5ee;"><strong>Fecha</strong></td>
+    <td style="padding:8px;">{{ fecha }}</td>
+  </tr>
+  <tr>
+    <td style="padding:8px;background:#e9f5ee;"><strong>Hora</strong></td>
+    <td style="padding:8px;">{{ hora_inicio }} - {{ hora_fin }}</td>
+  </tr>
+</table>
+<p style="text-align:center;"><a href="{{ google_url }}"
+    style="background:#0d6efd;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;">Agregar a Google
+    Calendar</a></p>
+<p style="font-size:13px;color:#666;">También adjuntamos un archivo .ics para agregar la cita a otros calendarios.</p>
+{% endblock %}

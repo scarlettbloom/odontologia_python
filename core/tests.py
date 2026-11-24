@@ -65,13 +65,26 @@ class ReglasCitas(Base):
     def test_correo_solo_en_transicion(self):
         c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
         citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA)
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(len(mail.outbox), 3)
         self.assertEqual(mail.outbox[0].subject, "Confirmación de cita odontológica")
+        self.assertEqual(mail.outbox[0].to, [self.u1.email])
         self.assertTrue(any(a[0] == "cita.ics" for a in mail.outbox[0].attachments))
+        avisos_equipo = mail.outbox[1:]
+        self.assertEqual({mensaje.to[0] for mensaje in avisos_equipo}, {self.admin.email, self.emp.email})
+        for mensaje in avisos_equipo:
+            self.assertEqual(mensaje.subject, "Cita confirmada para un cliente")
+            contenido = mensaje.alternatives[0][0]
+            self.assertIn("Cliente Uno", contenido)
+            self.assertIn("Limpieza", contenido)
+            self.assertIn(manana(10).strftime("%d/%m/%Y"), contenido)
+            self.assertIn("calendar.google.com/calendar/render", contenido)
+            ics = next(adjunto for adjunto in mensaje.attachments if adjunto[0] == "cita.ics")
+            self.assertEqual(ics[2], "text/calendar")
+            self.assertIn("BEGIN:VCALENDAR", ics[1])
         citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA)  # CONFIRMADA -> CONFIRMADA
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(len(mail.outbox), 3)
         citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CANCELADA)
-        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(len(mail.outbox), 4)
 
     def test_cliente_crea_pendiente_sin_correo(self):
         c = citas.agendar_como_cliente(manana(10), self.servicio.pk, self.u1.pk)
@@ -96,6 +109,23 @@ class ReglasCitas(Base):
         citas.cancelar_como_cliente(pend.pk, self.u1.pk)  # PENDIENTE: sin restricción
         with self.assertRaisesMessage(BusinessError, "no se puede cancelar"):
             citas.cancelar_como_cliente(pend.pk, self.u1.pk)  # ya CANCELADA
+
+    def test_cancelacion_cliente_avisa_al_equipo_sin_confirmar_citas(self):
+        cita = citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+
+        citas.cancelar_como_cliente(cita.pk, self.u1.pk)
+
+        self.assertEqual(len(mail.outbox), 3)
+        self.assertEqual(mail.outbox[0].to, [self.u1.email])
+        avisos_equipo = mail.outbox[1:]
+        self.assertEqual({mensaje.to[0] for mensaje in avisos_equipo}, {self.admin.email, self.emp.email})
+        for mensaje in avisos_equipo:
+            self.assertEqual(mensaje.subject, "Un cliente canceló una cita odontológica")
+            contenido = mensaje.alternatives[0][0]
+            self.assertIn("Cliente Uno", contenido)
+            self.assertIn("Limpieza", contenido)
+            self.assertIn(manana(10).strftime("%d/%m/%Y"), contenido)
+            self.assertNotEqual(mensaje.subject, "Confirmación de cita odontológica")
 
     def test_cliente_no_toca_citas_ajenas(self):
         from django.core.exceptions import PermissionDenied

@@ -174,6 +174,7 @@ def actualizar(id_cita, fecha_entrada, id_servicio, id_cliente, estado):
 
     if anterior != EstadoCita.CONFIRMADA and cita.estado == EstadoCita.CONFIRMADA:
         emails.enviar_confirmacion_cita(cita)
+        emails.enviar_aviso_confirmacion_equipo(cita)
     if anterior != EstadoCita.CANCELADA and cita.estado == EstadoCita.CANCELADA:
         emails.enviar_cancelacion_cita(cita)
     return cita
@@ -221,6 +222,7 @@ def cancelar_como_cliente(id_cita, usuario_id):
     from core import emails
 
     emails.enviar_cancelacion_cita(cita)
+    emails.enviar_aviso_cancelacion_equipo(cita)
     return cita
 
 

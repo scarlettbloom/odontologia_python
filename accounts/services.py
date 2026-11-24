@@ -82,7 +82,14 @@ def crear(nombre, email, telefono, rol, password):
     usuario.save()
     if rol == Rol.CLIENTE:
         Cliente.objects.create(usuario=usuario)
+    transaction.on_commit(lambda: _bienvenida_usuario_creado(usuario, password))
     return usuario
+
+
+def _bienvenida_usuario_creado(usuario, password):
+    from core.emails import enviar_bienvenida_usuario
+
+    enviar_bienvenida_usuario(usuario.email, usuario.name, usuario.rol, password)
 
 
 @transaction.atomic
