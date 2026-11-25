@@ -185,6 +185,22 @@ html[data-theme="dark"] .input-group-text {
   color: var(--dw-text);
 }
 
+html[data-theme="dark"] input[type="file"].form-control::file-selector-button {
+  background-color: #536d67;
+  border-color: #536d67;
+  color: #fff;
+}
+
+html[data-theme="dark"] input[type="file"].form-control:hover::file-selector-button {
+  background-color: #607e78;
+  border-color: #607e78;
+}
+
+html[data-theme="dark"] input[type="file"].form-control:active::file-selector-button {
+  background-color: #405852;
+  border-color: #405852;
+}
+
 html[data-theme="dark"] .form-control::placeholder {
   color: #879ba4;
   opacity: 1;
