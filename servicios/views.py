@@ -31,9 +31,10 @@ def _datos(p):
         not re.fullmatch(r"[0-9]+(?:\.[0-9]{1,2})?", costo_texto)
         or costo is None
         or not costo.is_finite()
-        or costo < 0
     ):
         raise BusinessError("El costo debe ser un número válido.")
+    if costo <= 0:
+        raise BusinessError("El precio del servicio debe ser mayor que cero.")
     return {"nombre": nombre, "descripcion": p.get("descripcion") or None, "costo": costo}
 
 
@@ -79,3 +80,8 @@ def servicios_reporte(request, formato):
 
 def servicios_publicos(request):
     return render(request, "servicios/publicos.html", {"servicios": Servicio.objects.order_by("nombre")})
+
+
+def servicio_publico_detalle(request, id_servicio):
+    servicio = get_object_or_404(Servicio, pk=id_servicio)
+    return render(request, "servicios/detalle_publico.html", {"servicio": servicio})

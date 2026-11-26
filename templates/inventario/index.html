@@ -16,6 +16,20 @@
         </button>
     </div>
 
+    {% if alertas_stock %}
+    <div class="alert alert-warning" role="alert">
+        <h3 class="h5 alert-heading"><i class="fa-solid fa-triangle-exclamation"></i> Alerta de bajo stock</h3>
+        <p class="mb-2">Estos productos tienen {{ umbral_stock_bajo }} o menos unidades disponibles:</p>
+        <ul class="mb-0">
+            {% for producto in alertas_stock %}
+            <li>{{ producto.nombre }}:
+                {% if producto.stock == 0 %}sin unidades disponibles{% else %}{{ producto.stock }} unidades{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
     <form method="get" class="card shadow-sm border-0 mb-4">
         <div class="card-body">
             <div class="row g-3">

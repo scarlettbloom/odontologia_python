@@ -58,7 +58,9 @@ def inventario_index(request):
         flash_error(request, str(e))
         return redirect("/inventario")
     return render(request, "inventario/index.html", {
-        "items": items, "proveedores": Proveedor.objects.all(), "estados": EstadoInventario.choices, "f": request.GET})
+        "items": items, "proveedores": Proveedor.objects.all(), "estados": EstadoInventario.choices,
+        "alertas_stock": services.buscar_stock_bajo(), "umbral_stock_bajo": services.UMBRAL_STOCK_BAJO,
+        "f": request.GET})
 
 
 @rol_requerido(*STAFF)
