@@ -29,9 +29,13 @@ INTENCIONES = {
         r"\blimpieza dental\b", r"\bortodoncia\b", r"\bendodoncia\b",
     ],
     "agendar": [
-        r"\bagendar\b", r"\bcita\b", r"\breservar\b", r"\bsacar cita\b",
+        r"\bagenda(?:r|me|nos)?\b", r"\bcita\b", r"\breservar\b", r"\bsacar cita\b",
         r"\bpedir cita\b", r"\bprogramar\b", r"\bquiero una cita\b",
         r"\bnecesito una cita\b", r"\bdisponibilidad\b",
+    ],
+    "actualizar": [
+        r"\bactualiz\w*\b", r"\bmodific\w*\b", r"\breagend\w*\b", r"\breprogram\w*\b",
+        r"\beditar (mi |la |una )?cita\b", r"\bcambiar (mi |la |una )?cita\b",
     ],
     "mis_citas": [
         r"\bmis citas\b", r"\bver citas\b", r"\bcitas agendadas\b",
@@ -42,9 +46,9 @@ INTENCIONES = {
         r"\bcancelar\b", r"\banular\b", r"\bcancelacion\b",
     ],
     "navegacion": [
-        r"\bcomo\b.*\b(agendar|usar|navegar|entrar|ver|cancelar|editar|filtrar)\b",
+        r"\bcomo\b.*\b(agend\w*|usar|navegar|entrar|ver|cancel\w*|edit\w*|filtr\w*|actualiz\w*|modific\w*|funciona)\b",
         r"\bayuda\b", r"\bguia\b", r"\binstrucciones\b", r"\btutorial\b",
-        r"\bdonde\b", r"\bcomo funciona\b", r"\bpasos\b",
+        r"\bdonde\b", r"\bpasos\b",
     ],
     "contacto": [
         r"\bcontacto\b", r"\btelefono\b", r"\bwhatsapp\b", r"\bdireccion\b",
@@ -56,19 +60,40 @@ INTENCIONES = {
 }
 
 
+def es_abortar_accion(texto: str) -> bool:
+    """Cancela la acción en curso del chat, sin anular una cita."""
+    norm = _normalizar(texto)
+    if re.search(r"\b(cancelar la accion actual|cancelar accion|abortar|olvidalo|salir)\b", norm):
+        return True
+    if re.search(r"\bno quiero\b", norm) and not re.search(r"\bcita\b", norm):
+        return True
+    return False
+
+
 def detectar_intencion(texto: str, estado: dict | None = None) -> str:
     """Devuelve la intención dominante. Respeta flujos multi-turno en curso."""
     estado = estado or {}
+    norm = _normalizar(texto)
     flujo = estado.get("flujo")
-    if flujo == "agendar" and estado.get("paso") in {"servicio", "fecha", "confirmar"}:
-        norm = _normalizar(texto)
-        if re.search(r"\b(cancelar|olvidalo|no|salir|abortar)\b", norm):
-            return "cancelar_flujo"
+    if es_abortar_accion(texto):
+        return "cancelar_accion"
+    if flujo == "agendar" and estado.get("paso") in {"paciente", "servicio", "fecha", "confirmar"}:
+        if re.search(r"\b(cancelar|anular)\b", norm) and re.search(r"\bcitas?\b", norm):
+            return "cancelar"
+        if re.search(r"\b(cancelar|anular)\b", norm):
+            return "cancelar_accion"
         return "continuar_agendar"
     if flujo == "cancelar" and estado.get("paso") == "elegir":
+        if re.search(r"\b(cancelar|anular)\b", norm) and not re.search(r"\d", norm):
+            return "cancelar_accion"
         return "continuar_cancelar"
+    if flujo == "actualizar" and estado.get("paso") in {"elegir", "cambios", "confirmar"}:
+        if re.search(r"\b(cancelar|anular)\b", norm) and re.search(r"\bcitas?\b", norm) and estado.get("paso") != "confirmar":
+            return "cancelar"
+        if re.search(r"\b(cancelar|anular)\b", norm) and estado.get("paso") != "confirmar":
+            return "cancelar_accion"
+        return "continuar_actualizar"
 
-    norm = _normalizar(texto)
     puntuaciones = []
     for nombre, patrones in INTENCIONES.items():
         score = sum(1 for p in patrones if re.search(p, norm))
@@ -76,6 +101,16 @@ def detectar_intencion(texto: str, estado: dict | None = None) -> str:
             puntuaciones.append((score, nombre))
     if not puntuaciones:
         return "desconocido"
+    nombres = {n for _, n in puntuaciones}
+    # «¿Cómo agendo?» es una guía: no debe abrir el flujo ni listar pacientes.
+    if "navegacion" in nombres and re.search(r"\bcomo\b", norm):
+        return "navegacion"
+    if "actualizar" in nombres:
+        return "actualizar"
+    if "cancelar" in nombres and "agendar" in nombres:
+        return "cancelar"
+    if "agendar" in nombres and "servicios" in nombres:
+        return "agendar"
     puntuaciones.sort(key=lambda x: (-x[0], x[1]))
     return puntuaciones[0][1]
 

@@ -160,8 +160,12 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 
 # ── Correo ──────────────────────────────────────────────────────────
 MAIL_USERNAME = env("MAIL_USERNAME", "").strip()
-GMAIL_API_CLIENT_ID = env("GOOGLE_CLIENT_ID", "").strip()
-GMAIL_API_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET", "").strip()
+GMAIL_API_CLIENT_ID = (
+    env("GMAIL_API_CLIENT_ID", "").strip() or env("GOOGLE_CLIENT_ID", "").strip()
+)
+GMAIL_API_CLIENT_SECRET = (
+    env("GMAIL_API_CLIENT_SECRET", "").strip() or env("GOOGLE_CLIENT_SECRET", "").strip()
+)
 GMAIL_API_REFRESH_TOKEN = env("GMAIL_API_REFRESH_TOKEN", "").strip()
 DEFAULT_FROM_EMAIL = MAIL_USERNAME
 EMAIL_BACKEND = env("EMAIL_BACKEND", "core.email_backends.GmailAPIEmailBackend")

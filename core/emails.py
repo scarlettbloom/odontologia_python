@@ -6,7 +6,10 @@ from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
+from django.db.models import Q
 from django.template.loader import render_to_string
+
+from accounts.models import EstadoUsuario, Rol, Usuario
 
 log = logging.getLogger(__name__)
 BOGOTA = ZoneInfo("America/Bogota")
@@ -35,6 +38,19 @@ def enviar_bienvenida(destino, nombre):
     _enviar(destino, "Bienvenido a Dr. Wilson Montenegro", "emails/bienvenida.html", {"nombre": nombre or "Usuario"})
 
 
+def enviar_bienvenida_usuario(destino, nombre, rol, password):
+    if rol == Rol.CLIENTE:
+        enviar_bienvenida(destino, nombre)
+        return
+    nombre_rol = Rol(rol).label
+    _enviar(
+        destino,
+        "Tu cuenta fue creada correctamente",
+        "emails/bienvenida_usuario.html",
+        {"nombre": nombre or "Usuario", "rol": nombre_rol, "email": destino, "password": password},
+    )
+
+
 def _cita_valida(cita):
     return bool(cita and cita.cliente and cita.cliente.usuario and cita.cliente.usuario.email
                 and cita.fecha_entrada and cita.fecha_salida)
@@ -50,6 +66,12 @@ def _datos_cita(cita):
         "hora_fin": cita.fecha_salida.strftime("%I:%M %p").lstrip("0"),
         "cita": cita,
     }
+
+
+def _destinatarios_equipo():
+    return Usuario.objects.filter(
+        rol__in=(Rol.ADMINISTRADOR, Rol.EMPLEADO),
+    ).filter(Q(estado=EstadoUsuario.ACTIVO) | Q(estado__isnull=True)).exclude(email="").values_list("email", flat=True)
 
 
 def _utc(dt):
@@ -72,21 +94,40 @@ def generar_ics(cita, datos):
     return "\r\n".join(lineas) + "\r\n"
 
 
+def _datos_calendario(cita, datos):
+    titulo = f"Cita odontológica - {datos['servicio']}"
+    descripcion = (f"Cita odontológica confirmada para {datos['nombre']}. Servicio: {datos['servicio']}. "
+                  f"Fecha: {datos['fecha']}. Hora: {datos['hora_inicio']} - {datos['hora_fin']}.")
+    fmt = "%Y%m%dT%H%M%S"
+    datos["google_url"] = (
+        "https://calendar.google.com/calendar/render?action=TEMPLATE"
+        f"&text={quote(titulo)}&dates={cita.fecha_entrada.strftime(fmt)}/{cita.fecha_salida.strftime(fmt)}"
+        f"&ctz=America%2FBogota&details={quote(descripcion)}&location={quote(UBICACION)}")
+    return ("cita.ics", generar_ics(cita, datos), "text/calendar")
+
+
 def enviar_confirmacion_cita(cita):
     if not _cita_valida(cita):
         return
     d = _datos_cita(cita)
-    titulo = f"Cita odontológica - {d['servicio']}"
-    descripcion = (f"Cita odontológica confirmada para {d['nombre']}. Servicio: {d['servicio']}. "
-                   f"Fecha: {d['fecha']}. Hora: {d['hora_inicio']} - {d['hora_fin']}.")
-    fmt = "%Y%m%dT%H%M%S"
-    d["google_url"] = (
-        "https://calendar.google.com/calendar/render?action=TEMPLATE"
-        f"&text={quote(titulo)}&dates={cita.fecha_entrada.strftime(fmt)}/{cita.fecha_salida.strftime(fmt)}"
-        f"&ctz=America%2FBogota&details={quote(descripcion)}&location={quote(UBICACION)}")
-    ics = generar_ics(cita, d)
+    adjunto = _datos_calendario(cita, d)
     _enviar(d["email"], "Confirmación de cita odontológica", "emails/confirmacion.html", d,
-            adjunto=("cita.ics", ics, "text/calendar"))
+            adjunto=adjunto)
+
+
+def enviar_aviso_confirmacion_equipo(cita):
+    if not _cita_valida(cita):
+        return
+    d = _datos_cita(cita)
+    adjunto = _datos_calendario(cita, d)
+    for destino in _destinatarios_equipo():
+        _enviar(
+            destino,
+            "Cita confirmada para un cliente",
+            "emails/confirmacion_equipo.html",
+            d,
+            adjunto=adjunto,
+        )
 
 
 def enviar_cancelacion_cita(cita):
@@ -94,3 +135,16 @@ def enviar_cancelacion_cita(cita):
         return
     d = _datos_cita(cita)
     _enviar(d["email"], "Cancelación de cita odontológica", "emails/cancelacion.html", d)
+
+
+def enviar_aviso_cancelacion_equipo(cita):
+    if not _cita_valida(cita):
+        return
+    d = _datos_cita(cita)
+    for destino in _destinatarios_equipo():
+        _enviar(
+            destino,
+            "Un cliente canceló una cita odontológica",
+            "emails/cancelacion_equipo.html",
+            d,
+        )

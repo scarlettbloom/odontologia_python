@@ -12,6 +12,23 @@ TOKEN_URL = "https://oauth2.googleapis.com/token"
 SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
 
 
+def _raise_for_google_response(response, service):
+    try:
+        response.raise_for_status()
+    except requests.HTTPError:
+        try:
+            body = response.json()
+        except ValueError:
+            body = {}
+        error = body.get("error") if isinstance(body, dict) else None
+        if not isinstance(error, str) or not error.replace("_", "").isalnum():
+            error = "unknown"
+        raise requests.HTTPError(
+            f"{service} failed with HTTP {response.status_code} (error={error}).",
+            response=response,
+        ) from None
+
+
 class GmailAPIEmailBackend(BaseEmailBackend):
     def send_messages(self, email_messages):
         messages = [message for message in email_messages if message.recipients()]
@@ -35,7 +52,7 @@ class GmailAPIEmailBackend(BaseEmailBackend):
                     json={"raw": raw},
                     timeout=15,
                 )
-                response.raise_for_status()
+                _raise_for_google_response(response, "Gmail API send")
             except requests.RequestException:
                 if not self.fail_silently:
                     raise
@@ -67,7 +84,7 @@ class GmailAPIEmailBackend(BaseEmailBackend):
             },
             timeout=15,
         )
-        response.raise_for_status()
+        _raise_for_google_response(response, "Google OAuth token refresh")
         token_data = response.json()
         if not isinstance(token_data, dict):
             raise RuntimeError("La respuesta OAuth de Google no es válida.")

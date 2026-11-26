@@ -42,6 +42,7 @@
     const input = document.getElementById("claudio-input");
     const typing = document.getElementById("claudio-typing");
     const btnMin = document.getElementById("claudio-minimize");
+    const btnClose = document.getElementById("claudio-close");
     const btnReset = document.getElementById("claudio-reset");
     const suggestions = document.getElementById("claudio-suggestions");
 
@@ -70,22 +71,33 @@
 
     function setTyping(on) {
       typing.classList.toggle("is-on", !!on);
+      typing.setAttribute("aria-hidden", on ? "false" : "true");
       if (on) scrollBottom();
     }
 
-    function setOpen(open, minimized) {
+    function syncFabVisibility(panelOpen) {
+      // Al abrir el chat la burbuja desaparece por completo;
+      // al minimizar/cerrar vuelve a mostrarse.
+      fab.classList.toggle("is-hidden", !!panelOpen);
+      fab.setAttribute("aria-hidden", panelOpen ? "true" : "false");
+      fab.tabIndex = panelOpen ? -1 : 0;
+    }
+
+    function setOpen(open) {
       abierto = !!open;
-      if (minimized) {
-        panel.classList.remove("is-open");
-        panel.classList.add("is-minimized");
-      } else if (open) {
+      if (open) {
         panel.classList.add("is-open");
         panel.classList.remove("is-minimized");
+        panel.setAttribute("aria-hidden", "false");
+        root.classList.add("is-chat-open");
       } else {
         panel.classList.remove("is-open");
         panel.classList.add("is-minimized");
+        panel.setAttribute("aria-hidden", "true");
+        root.classList.remove("is-chat-open");
       }
-      saveUiState({ open: abierto && !minimized, minimized: !!minimized });
+      syncFabVisibility(abierto);
+      saveUiState({ open: abierto, minimized: !abierto });
     }
 
     async function api(url, options) {
@@ -103,7 +115,7 @@
     }
 
     async function abrirChat() {
-      setOpen(true, false);
+      setOpen(true);
       if (historialCargado) {
         input.focus();
         return;
@@ -121,12 +133,17 @@
       }
     }
 
+    function cerrarChat() {
+      setOpen(false);
+    }
+
     async function enviar(texto) {
       const msg = (texto || "").trim();
       if (!msg || cargando) return;
       cargando = true;
       appendMessage("usuario", msg);
       input.value = "";
+      input.style.height = "auto";
       setTyping(true);
       form.querySelector('button[type="submit"]').disabled = true;
       try {
@@ -147,17 +164,22 @@
     }
 
     fab.addEventListener("click", function () {
-      const ui = loadUiState();
-      if (panel.classList.contains("is-open")) {
-        setOpen(false, true); // minimizar (HU-045)
+      if (abierto) {
+        cerrarChat();
       } else {
         abrirChat();
       }
     });
 
     btnMin.addEventListener("click", function () {
-      setOpen(false, true);
+      cerrarChat();
     });
+
+    if (btnClose) {
+      btnClose.addEventListener("click", function () {
+        cerrarChat();
+      });
+    }
 
     btnReset.addEventListener("click", async function () {
       if (!confirm("¿Reiniciar la conversación con Claudio?")) return;
@@ -185,11 +207,16 @@
       }
     });
 
+    input.addEventListener("input", function () {
+      input.style.height = "auto";
+      input.style.height = Math.min(input.scrollHeight, 110) + "px";
+    });
+
     if (suggestions) {
       suggestions.addEventListener("click", function (e) {
         const btn = e.target.closest("[data-sugerencia]");
         if (!btn) return;
-        if (!panel.classList.contains("is-open")) {
+        if (!abierto) {
           abrirChat().then(function () { enviar(btn.getAttribute("data-sugerencia")); });
         } else {
           enviar(btn.getAttribute("data-sugerencia"));
@@ -197,7 +224,14 @@
       });
     }
 
-    // Restaurar estado UI (minimizado/abierto) sin perder historial en servidor
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && abierto) {
+        cerrarChat();
+      }
+    });
+
+    // Estado inicial: burbuja visible, panel cerrado
+    syncFabVisibility(false);
     const ui = loadUiState();
     if (ui.open) {
       abrirChat();
