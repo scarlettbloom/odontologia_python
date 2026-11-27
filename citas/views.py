@@ -135,6 +135,14 @@ def historial_restaurar(request, panel, id_cita):
 
 
 @por_panel
+def historial_detalle(request, panel, id_cita):
+    if request.method == "DELETE":
+        services.eliminar(id_cita)
+        flash_ok(request, "Cita eliminada correctamente.")
+    return redirect(f"/{panel}/historial-citas")
+
+
+@por_panel
 def historial_reporte(request, panel, formato):
     citas = services.buscar_historial(**_filtros(request.GET))
     return reportes.respuesta_reporte(formato, "Reporte de historial de citas",

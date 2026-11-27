@@ -255,6 +255,21 @@ class Flujos(Base):
         self.client.post(f"/admin/citas/{cita.pk}", {"_method": "delete"})
         self.assertEqual(Cita.objects.count(), 0)
 
+    def test_eliminar_cita_desde_historial(self):
+        self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
+        cita = Cita.objects.create(
+            fecha_entrada=manana(10),
+            fecha_salida=manana(11),
+            estado=EstadoCita.ATENDIDA,
+            cliente=self.c1,
+            servicio=self.servicio,
+        )
+
+        respuesta = self.client.post(f"/admin/historial-citas/{cita.pk}", {"_method": "delete"})
+
+        self.assertRedirects(respuesta, "/admin/historial-citas")
+        self.assertFalse(Cita.objects.filter(pk=cita.pk).exists())
+
     def test_put_y_delete_con_csrf_del_formulario(self):
         cliente = Client(enforce_csrf_checks=True)
         cliente.force_login(self.admin, backend="accounts.backends.UsuarioBackend")

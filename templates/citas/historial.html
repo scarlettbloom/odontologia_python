@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 
 {% block title %}Historial de Citas{% endblock %}
@@ -19,13 +18,8 @@
 
                 <div class="col-md-4">
                     <label class="form-label">Buscar</label>
-                    <input
-                        type="text"
-                        name="search"
-                        value="{{ f.search }}"
-                        class="form-control"
-                        placeholder="Cliente, correo o servicio..."
-                    >
+                    <input type="text" name="search" value="{{ f.search }}" class="form-control"
+                        placeholder="Cliente, correo o servicio...">
                 </div>
 
                 <div class="col-md-3">
@@ -34,9 +28,9 @@
                         <option value="">Todos</option>
 
                         {% for c in clientes %}
-                            <option value="{{ c.pk }}" {% if f.clienteId == c.pk|stringformat:"s" %}selected{% endif %}>
-                                {{ c.usuario.name }}
-                            </option>
+                        <option value="{{ c.pk }}" {% if f.clienteId == c.pk|stringformat:"s" %}selected{% endif %}>
+                            {{ c.usuario.name }}
+                        </option>
                         {% endfor %}
                     </select>
                 </div>
@@ -47,9 +41,9 @@
                         <option value="">Todos</option>
 
                         {% for s in servicios %}
-                            <option value="{{ s.pk }}" {% if f.servicioId == s.pk|stringformat:"s" %}selected{% endif %}>
-                                {{ s.nombre }}
-                            </option>
+                        <option value="{{ s.pk }}" {% if f.servicioId == s.pk|stringformat:"s" %}selected{% endif %}>
+                            {{ s.nombre }}
+                        </option>
                         {% endfor %}
                     </select>
                 </div>
@@ -60,31 +54,21 @@
                         <option value="">Todos</option>
 
                         {% for v, l in estados %}
-                            <option value="{{ v }}" {% if f.estado == v %}selected{% endif %}>
-                                {{ l }}
-                            </option>
+                        <option value="{{ v }}" {% if f.estado == v %}selected{% endif %}>
+                            {{ l }}
+                        </option>
                         {% endfor %}
                     </select>
                 </div>
 
                 <div class="col-md-3">
                     <label class="form-label">Desde</label>
-                    <input
-                        type="date"
-                        name="fechaDesde"
-                        value="{{ f.fechaDesde }}"
-                        class="form-control"
-                    >
+                    <input type="date" name="fechaDesde" value="{{ f.fechaDesde }}" class="form-control">
                 </div>
 
                 <div class="col-md-3">
                     <label class="form-label">Hasta</label>
-                    <input
-                        type="date"
-                        name="fechaHasta"
-                        value="{{ f.fechaHasta }}"
-                        class="form-control"
-                    >
+                    <input type="date" name="fechaHasta" value="{{ f.fechaHasta }}" class="form-control">
                 </div>
 
                 <div class="col-md-6 d-flex align-items-end gap-2">
@@ -103,14 +87,12 @@
     </form>
 
     <div class="d-flex justify-content-end gap-2 mb-3">
-        <a href="{{ base_url }}/reporte/pdf?{{ request.GET.urlencode }}"
-           class="btn btn-outline-danger btn-sm">
+        <a href="{{ base_url }}/reporte/pdf?{{ request.GET.urlencode }}" class="btn btn-outline-danger btn-sm">
             <i class="fa-solid fa-file-pdf"></i>
             PDF
         </a>
 
-        <a href="{{ base_url }}/reporte/excel?{{ request.GET.urlencode }}"
-           class="btn btn-outline-success btn-sm">
+        <a href="{{ base_url }}/reporte/excel?{{ request.GET.urlencode }}" class="btn btn-outline-success btn-sm">
             <i class="fa-solid fa-file-excel"></i>
             Excel
         </a>
@@ -132,32 +114,40 @@
 
             <tbody>
                 {% for c in citas %}
-                    <tr>
-                        <td>{{ c.pk }}</td>
-                        <td>{{ c.cliente.usuario.name|default:"-" }}</td>
-                        <td>{{ c.servicio.nombre|default:"-" }}</td>
-                        <td>{{ c.fecha_entrada|date:"d/m/Y g:i A" }}</td>
-                        <td>
-                            <span class="badge badge-estado-{{ c.estado|lower }}">
-                                {{ c.estado }}
-                            </span>
-                        </td>
-                        <td class="text-end table-actions">
-                            <form action="{{ base_url }}/{{ c.pk }}/restaurar" method="post" class="d-inline"
-                                  onsubmit="return confirm('¿Restaurar esta cita al listado activo como pendiente?');">
-                                {% csrf_token %}
-                                <button type="submit" class="btn btn-sm btn-outline-primary" title="Restaurar">
-                                    <i class="fa-solid fa-rotate-left"></i>
-                                </button>
-                            </form>
-                        </td>
-                    </tr>
+                <tr>
+                    <td>{{ c.pk }}</td>
+                    <td>{{ c.cliente.usuario.name|default:"-" }}</td>
+                    <td>{{ c.servicio.nombre|default:"-" }}</td>
+                    <td>{{ c.fecha_entrada|date:"d/m/Y g:i A" }}</td>
+                    <td>
+                        <span class="badge badge-estado-{{ c.estado|lower }}">
+                            {{ c.estado }}
+                        </span>
+                    </td>
+                    <td class="text-end table-actions">
+                        <form action="{{ base_url }}/{{ c.pk }}/restaurar" method="post" class="d-inline"
+                            onsubmit="return confirm('¿Restaurar esta cita al listado activo como pendiente?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-primary" title="Restaurar">
+                                <i class="fa-solid fa-rotate-left"></i>
+                            </button>
+                        </form>
+                        <form action="{{ base_url }}/{{ c.pk }}" method="post" class="d-inline"
+                            onsubmit="return confirm('¿Eliminar esta cita?');">
+                            {% csrf_token %}
+                            <input type="hidden" name="_method" value="delete">
+                            <button class="btn btn-sm btn-outline-dark" title="Eliminar"><i
+                                    class="fa-solid fa-trash"></i>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
                 {% empty %}
-                    <tr>
-                        <td colspan="6" class="text-center text-muted py-4">
-                            No hay citas en el historial.
-                        </td>
-                    </tr>
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">
+                        No hay citas en el historial.
+                    </td>
+                </tr>
                 {% endfor %}
             </tbody>
 
