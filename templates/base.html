@@ -46,6 +46,7 @@
           {% else %}
           <li class="nav-item"><a class="nav-link" href="/cliente/citas">Mis Citas</a></li>
           <li class="nav-item"><a class="nav-link" href="/cliente/historial-citas">Historial de Citas</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/servicios/publicos' %} active{% endif %}" href="/servicios/publicos"{% if request.path == '/servicios/publicos' %} aria-current="page"{% endif %}>Servicios</a></li>
           {% endif %}
           {% else %}
           <li class="nav-item"><a class="nav-link" href="/">Inicio</a></li>

@@ -78,10 +78,12 @@ def servicios_reporte(request, formato):
         "servicios")
 
 
+@rol_requerido(Rol.CLIENTE)
 def servicios_publicos(request):
     return render(request, "servicios/publicos.html", {"servicios": Servicio.objects.order_by("nombre")})
 
 
+@rol_requerido(Rol.CLIENTE)
 def servicio_publico_detalle(request, id_servicio):
     servicio = get_object_or_404(Servicio, pk=id_servicio)
     return render(request, "servicios/detalle_publico.html", {"servicio": servicio})

@@ -22,28 +22,6 @@
     })();
   </script>
 
-  <header>
-    <div class="back">
-      <div class="menu container">
-        <img src="{% static 'img/WILSON.png' %}" width="50" height="50" class="logo"
-          alt="Logo de Dr. Wilson Montenegro">
-        <input type="checkbox" id="menu"><label for="menu"><img src="{% static 'img/menu.png' %}" class="menu-icono" alt="Abrir menú"></label>
-        <nav class="navbar">
-          <ul>
-            <li><a href="/" {% if request.path == '/' %}class="active" {% endif %}>Inicio</a></li>
-            <li><a href="/mision" {% if request.path == '/mision' %}class="active" {% endif %}>Misión</a></li>
-            <li><a href="/vision" {% if request.path == '/vision' %}class="active" {% endif %}>Visión</a></li>
-            <li><a href="/objetivos" {% if request.path == '/objetivos' %}class="active" {% endif %}>Objetivos
-                estratégicos</a></li>
-            <li><a href="/servicios/publicos" {% if request.path == '/servicios/publicos' %}class="active" {% endif %}>Servicios</a></li>
-            <li><a href="/register" {% if request.path == '/register' %}class="active" {% endif %}>Registrarse</a></li>
-            <li><a href="/login" {% if request.path == '/login' %}class="active" {% endif %}>Iniciar Sesión</a></li>
-          </ul>
-        </nav>
-        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Activar modo oscuro" aria-pressed="false">
-          <i class="fa-solid fa-moon" aria-hidden="true"></i>
-        </button>
-
   <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm sticky-top public-navbar">
     <div class="container">
       <a class="navbar-brand fw-bold d-flex align-items-center" href="/">

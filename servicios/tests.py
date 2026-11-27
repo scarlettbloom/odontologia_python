@@ -46,9 +46,26 @@ class ConsultaServiciosTests(TestCase):
         self.assertEqual(listado.status_code, 200)
         self.assertContains(listado, "Limpieza dental")
         self.assertContains(listado, "Ver detalle completo")
+        self.assertContains(listado, 'href="/servicios/publicos" aria-current="page">Servicios</a>')
         self.assertEqual(detalle.status_code, 200)
         self.assertContains(detalle, "Limpieza completa y revisión.")
         self.assertContains(detalle, "$ 125,50")
+
+    def test_catalogo_dinamico_requiere_sesion_y_pagina_publica_conserva_carrusel(self):
+        self.client.logout()
+
+        for ruta in ("/servicios/publicos", f"/servicios/publicos/{self.servicio.pk}"):
+            with self.subTest(ruta=ruta):
+                respuesta = self.client.get(ruta)
+                self.assertEqual(respuesta.status_code, 302)
+                self.assertIn("/login?next=", respuesta["Location"])
+
+        pagina_publica = self.client.get("/servicios-publicos")
+        self.assertEqual(pagina_publica.status_code, 200)
+        self.assertEqual(pagina_publica.content.count(b"<nav "), 1)
+        self.assertContains(pagina_publica, "NUESTROS SERVICIOS")
+        self.assertContains(pagina_publica, "servicio1.jpg")
+        self.assertNotContains(pagina_publica, "Ver detalle completo")
 
     def test_cliente_no_puede_crear_editar_ni_eliminar_servicios(self):
         crear = self.client.post("/servicios", {"nombre": "Ortodoncia", "costo": "500"})
