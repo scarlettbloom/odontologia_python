@@ -44,8 +44,8 @@
           <li class="nav-item"><a class="nav-link{% if request.path == '/servicios' %} active{% endif %}" href="/servicios"{% if request.path == '/servicios' %} aria-current="page"{% endif %}>Servicios</a></li>
           <li class="nav-item"><a class="nav-link{% if request.path == '/inventario' %} active{% endif %}" href="/inventario"{% if request.path == '/inventario' %} aria-current="page"{% endif %}>Inventario</a></li>
           {% else %}
-          <li class="nav-item"><a class="nav-link" href="/cliente/citas">Mis Citas</a></li>
-          <li class="nav-item"><a class="nav-link" href="/cliente/historial-citas">Historial de Citas</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/cliente/citas' or '/cliente/citas/' in request.path %} active{% endif %}" href="/cliente/citas"{% if request.path == '/cliente/citas' or '/cliente/citas/' in request.path %} aria-current="page"{% endif %}>Mis Citas</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/cliente/historial-citas' or '/cliente/historial-citas/' in request.path %} active{% endif %}" href="/cliente/historial-citas"{% if request.path == '/cliente/historial-citas' or '/cliente/historial-citas/' in request.path %} aria-current="page"{% endif %}>Historial de Citas</a></li>
           <li class="nav-item"><a class="nav-link{% if request.path == '/servicios/publicos' %} active{% endif %}" href="/servicios/publicos"{% if request.path == '/servicios/publicos' %} aria-current="page"{% endif %}>Servicios</a></li>
           {% endif %}
           {% else %}

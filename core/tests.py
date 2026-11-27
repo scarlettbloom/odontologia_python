@@ -241,6 +241,17 @@ class Seguridad(Base):
 class Flujos(Base):
     """Formularios HTML con _method=put/delete/patch (HiddenHttpMethodFilter)."""
 
+    def test_navbar_cliente_resalta_seccion_y_no_muestra_links_staff(self):
+        self.client.force_login(self.u1, backend="accounts.backends.UsuarioBackend")
+
+        citas_respuesta = self.client.get("/cliente/citas")
+        self.assertContains(citas_respuesta, 'href="/cliente/citas" aria-current="page"')
+        self.assertNotContains(citas_respuesta, 'href="/admin/citas"')
+        self.assertNotContains(citas_respuesta, 'href="/inventario"')
+
+        historial_respuesta = self.client.get("/cliente/historial-citas")
+        self.assertContains(historial_respuesta, 'href="/cliente/historial-citas" aria-current="page"')
+
     def test_crud_cita_desde_formularios(self):
         self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
         entrada = manana(10).strftime("%Y-%m-%dT%H:%M")
