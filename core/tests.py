@@ -313,8 +313,9 @@ class Flujos(Base):
         self.assertTrue(str(hoja.cell(fila_cita + 1, 5).value).startswith("=SUM("))
 
     def test_paginas_publicas(self):
-        for ruta in ("/", "/mision", "/vision", "/objetivos", "/servicios-publicos", "/servicios/publicos", "/login", "/register"):
+        for ruta in ("/", "/mision", "/vision", "/objetivos", "/servicios-publicos", "/login", "/register"):
             self.assertEqual(self.client.get(ruta).status_code, 200, ruta)
+        self.assertEqual(self.client.get("/servicios/publicos").status_code, 302)
 
 
 class Inventarios(Base):
