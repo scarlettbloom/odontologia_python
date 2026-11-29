@@ -7,6 +7,7 @@ for panel in ("admin", "empleado"):
     k = {"panel": panel}
     urlpatterns += [
         path(f"{panel}/citas", v.citas_lista, k),
+        path(f"{panel}/citas/calendario", v.citas_calendario, k),
         path(f"{panel}/citas/reporte/<str:formato>", v.citas_reporte, k),
         path(f"{panel}/citas/<int:id_cita>/editar", v.cita_editar, k),
         path(f"{panel}/citas/<int:id_cita>/pdf", v.cita_pdf, k),

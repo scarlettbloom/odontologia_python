@@ -1,0 +1,128 @@
+.citas-mes-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.citas-mes-semana {
+  padding: 0.4rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.citas-mes-dia {
+  display: flex;
+  min-height: 5rem;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0.5rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.citas-mes-dia:not(.vacio):hover {
+  border-color: var(--bs-primary);
+  background: rgba(var(--bs-primary-rgb), 0.08);
+  color: var(--bs-body-color);
+}
+
+.citas-mes-dia.seleccionado {
+  border-color: var(--bs-primary);
+  box-shadow: 0 0 0 1px var(--bs-primary);
+}
+
+.citas-mes-dia.hoy .citas-mes-numero {
+  color: var(--bs-primary);
+  font-weight: 700;
+}
+
+.citas-mes-dia.vacio {
+  border-color: transparent;
+  background: transparent;
+}
+
+.citas-mes-numero {
+  font-weight: 600;
+}
+
+.citas-mes-conteos {
+  display: flex;
+  flex-direction: column;
+  color: var(--bs-secondary-color);
+  font-size: 0.7rem;
+  line-height: 1.25;
+}
+
+.citas-agenda-titulo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-radius: var(--bs-card-inner-border-radius) var(--bs-card-inner-border-radius) 0 0;
+  font-size: 1rem;
+}
+
+.citas-agenda-titulo.libres {
+  background: #198754;
+  color: #fff;
+}
+
+.citas-agenda-titulo.ocupadas {
+  background: #dc3545;
+  color: #fff;
+}
+
+.citas-agenda-titulo .badge {
+  background: rgb(255 255 255 / 20%);
+  color: inherit;
+}
+
+.citas-horarios-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.citas-horario-libre {
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.45rem;
+  color: var(--bs-body-color);
+  font-size: 0.9rem;
+}
+
+html[data-theme="dark"] .citas-agenda-titulo.libres {
+  background: #285c44;
+  color: #e2f2e8;
+}
+
+html[data-theme="dark"] .citas-agenda-titulo.ocupadas {
+  background: #653b40;
+  color: #f5e1e2;
+}
+
+@media (max-width: 575.98px) {
+  .citas-mes-grid {
+    gap: 0.2rem;
+  }
+
+  .citas-mes-dia {
+    min-height: 4.2rem;
+    padding: 0.3rem;
+  }
+
+  .citas-mes-conteos {
+    font-size: 0.58rem;
+  }
+
+  .citas-horarios-grid {
+    grid-template-columns: 1fr;
+  }
+}

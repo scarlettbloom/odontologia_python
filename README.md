@@ -50,7 +50,7 @@ Primer administrador sin carga masiva: `python manage.py createsuperuser` (se cr
 
 ## Hallazgos del proyecto original (conservados o corregidos)
 1. **El README Java describe un módulo de Ventas que no existe en el código** (no hay entidad, servicio ni controlador de ventas/compras). `descontar_stock`, `aumentar_stock` y `MovimientoStock` están implementados pero **ningún flujo los usa**; se migraron tal cual para cuando se construya ese módulo.
-2. Las citas **canceladas siguen bloqueando el horario** (la consulta de solapamiento no filtra por estado). Se conservó el comportamiento; si no es lo deseado, basta `.exclude(estado="CANCELADA")` en `citas.services.buscar_solapamiento`.
+2. Las citas canceladas mantienen bloqueado su horario durante 10 minutos desde la cancelación, para permitir recuperarse de una cancelación accidental; después, el horario queda disponible. Las cancelaciones antiguas sin fecha de cancelación se consideran liberadas.
 3. `application.yml` incluía un **secreto JWT por defecto en el repositorio** y credenciales de ejemplo: rotarlo. Aquí solo se lee del entorno (el valor por defecto es solo para desarrollo).
 4. El dashboard Java fijaba el año 2026 como mínimo y por defecto; ahora el año por defecto es el actual (mínimo 2026).
 5. Se corrigió que el mensaje "Esta cuenta esta desactivada." quedaba oculto tras "Credenciales invalidas" en el login web.

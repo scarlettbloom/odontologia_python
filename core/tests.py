@@ -87,6 +87,79 @@ class ReglasCitas(Base):
         self.assertEqual(len(mail.outbox), 3)
         citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CANCELADA)
         self.assertEqual(len(mail.outbox), 4)
+        self.assertIsNotNone(Cita.objects.get(pk=c.pk).fecha_cancelacion)
+
+    def test_horario_cancelado_se_libera_despues_de_diez_minutos(self):
+        entrada = manana(10)
+        cancelada = Cita.objects.create(
+            fecha_entrada=entrada,
+            fecha_salida=entrada + timedelta(hours=1),
+            fecha_cancelacion=timezone.now() - timedelta(minutes=9),
+            estado=EstadoCita.CANCELADA,
+            cliente=self.c1,
+            servicio=self.servicio,
+        )
+
+        with self.assertRaisesMessage(BusinessError, "Esta hora esta ocupada"):
+            citas.agendar(entrada, self.servicio.pk, self.c2.pk)
+
+        Cita.objects.filter(pk=cancelada.pk).update(
+            fecha_cancelacion=timezone.now() - timedelta(minutes=11)
+        )
+        cita_nueva = citas.agendar(entrada, self.servicio.pk, self.c2.pk)
+        self.assertEqual(cita_nueva.fecha_entrada, entrada)
+
+    def test_cita_atendida_sigue_bloqueando_el_horario(self):
+        entrada = manana(12)
+        Cita.objects.create(
+            fecha_entrada=entrada,
+            fecha_salida=entrada + timedelta(hours=1),
+            estado=EstadoCita.ATENDIDA,
+            cliente=self.c1,
+            servicio=self.servicio,
+        )
+
+        with self.assertRaisesMessage(BusinessError, "Esta hora esta ocupada"):
+            citas.agendar(entrada, self.servicio.pk, self.c2.pk)
+
+    def test_calendario_muestra_bloques_libres_y_citas_ocupadas(self):
+        entrada = manana(10)
+        citas.agendar(entrada, self.servicio.pk, self.c1.pk)
+        self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
+
+        respuesta = self.client.get(
+            f"/admin/citas/calendario?mes={entrada:%Y-%m}&dia={entrada:%Y-%m-%d}"
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(len(respuesta.context["citas_libres"]), 13)
+        self.assertEqual(len(respuesta.context["citas_ocupadas"]), 1)
+        self.assertContains(respuesta, "Horas Libres")
+        self.assertContains(respuesta, "Horas Ocupadas")
+
+    def test_restaurar_cancelada_con_cita_agendada_muestra_aviso(self):
+        entrada = manana(14)
+        citas.agendar(entrada, self.servicio.pk, self.c2.pk)
+        cancelada = Cita.objects.create(
+            fecha_entrada=entrada,
+            fecha_salida=entrada + timedelta(hours=1),
+            estado=EstadoCita.CANCELADA,
+            cliente=self.c1,
+            servicio=self.servicio,
+        )
+        self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
+
+        respuesta = self.client.post(
+            f"/admin/historial-citas/{cancelada.pk}/restaurar",
+            follow=True,
+        )
+
+        self.assertContains(
+            respuesta,
+            "Ya hay una cita agendada, no se puede restaurar",
+        )
+        cancelada.refresh_from_db()
+        self.assertEqual(cancelada.estado, EstadoCita.CANCELADA)
 
     def test_cliente_crea_pendiente_sin_correo(self):
         c = citas.agendar_como_cliente(manana(10), self.servicio.pk, self.u1.pk)
@@ -101,7 +174,9 @@ class ReglasCitas(Base):
     def test_cancelar_confirmada_regla_2_horas(self):
         lejos = citas.agendar(manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA)
         citas.cancelar_como_cliente(lejos.pk, self.u1.pk)
-        self.assertEqual(Cita.objects.get(pk=lejos.pk).estado, EstadoCita.CANCELADA)
+        cancelada = Cita.objects.get(pk=lejos.pk)
+        self.assertEqual(cancelada.estado, EstadoCita.CANCELADA)
+        self.assertIsNotNone(cancelada.fecha_cancelacion)
         cerca = Cita.objects.create(fecha_entrada=timezone.now() + timedelta(minutes=90), fecha_salida=timezone.now() + timedelta(minutes=150),
                                     estado=EstadoCita.CONFIRMADA, cliente=self.c1, servicio=self.servicio)
         with self.assertRaisesMessage(BusinessError, "2 horas antes"):
@@ -210,6 +285,16 @@ class Seguridad(Base):
         self.assertEqual(self.client.get("/empleado/citas").status_code, 200)
         self.assertEqual(self.client.get("/admin/citas").status_code, 403)
         self.assertEqual(self.client.get("/admin/proveedores").status_code, 403)
+
+    def test_historial_cliente_muestra_aviso_si_cancelo_por_error(self):
+        self.client.force_login(self.u1, backend="accounts.backends.UsuarioBackend")
+
+        respuesta = self.client.get("/cliente/historial-citas")
+
+        self.assertContains(
+            respuesta,
+            "Si cancelo su cita por error, contacte con el 318 5377946.",
+        )
 
     def test_anonimo_redirige_a_login(self):
         r = self.client.get("/admin/citas")

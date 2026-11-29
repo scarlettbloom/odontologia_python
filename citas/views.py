@@ -1,8 +1,12 @@
 """Controladores de citas. Un único conjunto de vistas atiende /admin/** y /empleado/** (antes 2 controladores duplicados)."""
+import calendar
 from functools import wraps
+from datetime import datetime, time, timedelta
 
+from django.conf import settings
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
+from django.utils import timezone
 
 from accounts.models import Cliente, Rol
 from core import reportes
@@ -15,6 +19,11 @@ from . import services
 from .models import Cita, EstadoCita
 
 PANELES = {"admin": Rol.ADMINISTRADOR, "empleado": Rol.EMPLEADO}
+MESES_ES = (
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+)
+DIAS_SEMANA_ES = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 
 
 def por_panel(vista):
@@ -56,6 +65,105 @@ def citas_lista(request, panel):
             flash_error(request, str(e))
         return redirect(f"/{panel}/citas")
     return render(request, "citas/lista.html", _ctx_panel(request, panel, services.buscar_activas(**_filtros(request.GET))))
+
+
+@por_panel
+def citas_calendario(request, panel):
+    ahora = timezone.now()
+    hoy = ahora.date()
+    mes_param = request.GET.get("mes")
+    if mes_param:
+        try:
+            primer_dia = datetime.strptime(mes_param, "%Y-%m").date().replace(day=1)
+        except ValueError:
+            flash_error(request, "Selecciona un mes válido.")
+            primer_dia = hoy.replace(day=1)
+    else:
+        primer_dia = hoy.replace(day=1)
+
+    siguiente_mes = (primer_dia.replace(day=28) + timedelta(days=4)).replace(day=1)
+    dia_param = request.GET.get("dia")
+    if dia_param:
+        try:
+            dia_seleccionado = datetime.strptime(dia_param, "%Y-%m-%d").date()
+            if dia_seleccionado.year != primer_dia.year or dia_seleccionado.month != primer_dia.month:
+                raise ValueError
+        except ValueError:
+            flash_error(request, "Selecciona un día válido del mes.")
+            dia_seleccionado = hoy if hoy.month == primer_dia.month and hoy.year == primer_dia.year else primer_dia
+    else:
+        dia_seleccionado = hoy if hoy.month == primer_dia.month and hoy.year == primer_dia.year else primer_dia
+
+    citas_mes = list(
+        services.buscar_bloqueos_agenda(
+            datetime.combine(primer_dia, time.min),
+            datetime.combine(siguiente_mes, time.min),
+        )
+    )
+    citas_por_dia = {}
+    for cita in citas_mes:
+        citas_por_dia.setdefault(cita.fecha_entrada.date(), []).append(cita)
+
+    apertura = time.fromisoformat(settings.HORARIO_APERTURA)
+    cierre = time.fromisoformat(settings.HORARIO_CIERRE)
+
+    def horarios_libres(fecha):
+        horarios = []
+        inicio = datetime.combine(fecha, apertura)
+        fin_dia = datetime.combine(fecha, cierre)
+        citas_dia = citas_por_dia.get(fecha, [])
+        while inicio + timedelta(hours=1) <= fin_dia:
+            fin = inicio + timedelta(hours=1)
+            ocupado = any(
+                cita.fecha_entrada < fin and cita.fecha_salida > inicio
+                for cita in citas_dia
+                if cita.fecha_entrada and cita.fecha_salida
+            )
+            if inicio >= ahora and not ocupado:
+                horarios.append({
+                    "inicio": inicio.strftime("%I:%M %p").lstrip("0"),
+                    "fin": fin.strftime("%I:%M %p").lstrip("0"),
+                })
+            inicio = fin
+        return horarios
+
+    semanas = []
+    for semana in calendar.Calendar(firstweekday=0).monthdayscalendar(primer_dia.year, primer_dia.month):
+        dias = []
+        for numero in semana:
+            if not numero:
+                dias.append({"numero": None})
+                continue
+            fecha = primer_dia.replace(day=numero)
+            dias.append({
+                "numero": numero,
+                "fecha": fecha.isoformat(),
+                "seleccionado": fecha == dia_seleccionado,
+                "es_hoy": fecha == hoy,
+                "horas_libres": len(horarios_libres(fecha)),
+                "citas_ocupadas": len(citas_por_dia.get(fecha, [])),
+            })
+        semanas.append(dias)
+
+    mes_anterior = (primer_dia - timedelta(days=1)).replace(day=1)
+    return render(request, "citas/calendario.html", {
+        "panel": panel,
+        "base_url": f"/{panel}/citas",
+        "mes_clave": primer_dia.strftime("%Y-%m"),
+        "mes_nombre": f"{MESES_ES[primer_dia.month - 1].capitalize()} {primer_dia.year}",
+        "mes_anterior": mes_anterior.strftime("%Y-%m"),
+        "mes_siguiente": siguiente_mes.strftime("%Y-%m"),
+        "dias_semana": ("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"),
+        "semanas": semanas,
+        "dia_seleccionado": dia_seleccionado,
+        "dia_seleccionado_nombre": (
+            f"{DIAS_SEMANA_ES[dia_seleccionado.weekday()].capitalize()} "
+            f"{dia_seleccionado.day} de {MESES_ES[dia_seleccionado.month - 1]}"
+        ),
+        "dia_pasado": dia_seleccionado < hoy,
+        "citas_libres": horarios_libres(dia_seleccionado),
+        "citas_ocupadas": citas_por_dia.get(dia_seleccionado, []),
+    })
 
 
 @por_panel
