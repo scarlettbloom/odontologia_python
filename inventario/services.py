@@ -13,9 +13,16 @@ from .models import EstadoInventario, Inventario, MovimientoStock, Proveedor
 
 EXTENSIONES = {"jpg", "jpeg", "png", "webp"}
 TIPOS = {"image/jpeg", "image/png", "image/webp"}
+UMBRAL_STOCK_BAJO = 5
 
 
 # ── Inventario ──────────────────────────────────────────────────────
+def buscar_stock_bajo():
+    return Inventario.objects.filter(
+        estado=EstadoInventario.ACTIVO, stock__lte=UMBRAL_STOCK_BAJO
+    ).order_by("stock", "nombre")
+
+
 def buscar_con_filtros(buscar="", proveedor=None, estado=None, stock_min=None, stock_max=None):
     if stock_min is not None and stock_max is not None and stock_min > stock_max:
         raise BusinessError("El stock mínimo no puede ser mayor que el máximo.")

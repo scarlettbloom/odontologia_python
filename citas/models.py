@@ -40,6 +40,7 @@ class Cita(models.Model):
     id_cita = models.AutoField(primary_key=True, db_column="idcita")
     fecha_entrada = models.DateTimeField(null=True)
     fecha_salida = models.DateTimeField(null=True)
+    fecha_cancelacion = models.DateTimeField(null=True, blank=True)
     estado = models.CharField(max_length=20, choices=EstadoCita.choices, default=EstadoCita.PENDIENTE)
     tipo = models.CharField(max_length=50, null=True, blank=True)
     cliente = models.ForeignKey("accounts.Cliente", on_delete=models.PROTECT, null=True, db_column="idcliente")

@@ -11,6 +11,7 @@ for panel in ("admin", "empleado"):
         path(f"{panel}/doctores/<int:id_doctor>/editar", v.doctor_editar, k),
         path(f"{panel}/doctores/<int:id_doctor>/eliminar", v.doctor_eliminar, k),
         path(f"{panel}/citas", v.citas_lista, k),
+        path(f"{panel}/citas/calendario", v.citas_calendario, k),
         path(f"{panel}/citas/reporte/<str:formato>", v.citas_reporte, k),
         path(f"{panel}/citas/<int:id_cita>/editar", v.cita_editar, k),
         path(f"{panel}/citas/<int:id_cita>/pdf", v.cita_pdf, k),
@@ -19,6 +20,7 @@ for panel in ("admin", "empleado"):
         path(f"{panel}/citas/<int:id_cita>", v.cita_detalle, k),
         path(f"{panel}/historial-citas", v.historial_lista, k),
         path(f"{panel}/historial-citas/<int:id_cita>/restaurar", v.historial_restaurar, k),
+        path(f"{panel}/historial-citas/<int:id_cita>", v.historial_detalle, k),
         path(f"{panel}/historial-citas/reporte/<str:formato>", v.historial_reporte, k),
     ]
 urlpatterns += [

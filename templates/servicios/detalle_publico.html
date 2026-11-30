@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{{ servicio.nombre }}{% endblock %}
+{% block content %}
+<main class="container py-5">
+    <a class="link-secondary text-decoration-none" href="/servicios/publicos">
+        <i class="fa-solid fa-arrow-left"></i> Volver a servicios
+    </a>
+    <article class="card shadow-sm border-0 mt-3">
+        <div class="card-body p-4">
+            <h1 class="h2 text-secondary">{{ servicio.nombre }}</h1>
+            <h2 class="h5 text-secondary mt-4">Descripción</h2>
+            <p class="text-muted">{{ servicio.descripcion|default:"No hay una descripción disponible."|linebreaksbr }}</p>
+            <h2 class="h5 text-secondary mt-4">Precio</h2>
+            <p class="fs-5 fw-semibold">$ {{ servicio.costo|floatformat:"2g" }}</p>
+        </div>
+    </article>
+</main>
+{% endblock %}

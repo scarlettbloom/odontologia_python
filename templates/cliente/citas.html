@@ -70,7 +70,7 @@
                             title="Reprogramar"><i class="fa-solid fa-pen"></i></a>
                         <form action="/cliente/citas/{{ c.pk }}" method="post" class="d-inline"
                             onsubmit="return confirm('¿Cancelar esta cita?');">{% csrf_token %}<input type="hidden"
-                                name="_method" value="delete"><button class="btn btn-sm btn-outline-dark"
+                                name="_method" value="delete"><button class="btn btn-sm btn-outline-dark btn-cancelar-cita"
                                 title="Cancelar"><i class="fa-solid fa-ban"></i></button></form>{% endif %}
                         <a href="/cliente/citas/{{ c.pk }}/pdf" target="_blank" class="btn btn-sm btn-outline-danger"
                             title="PDF"><i class="fa-solid fa-file-pdf"></i></a>

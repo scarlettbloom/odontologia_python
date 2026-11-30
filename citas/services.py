@@ -25,6 +25,14 @@ def _activas_q():
     return Q(estado__in=[EstadoCita.PENDIENTE, EstadoCita.CONFIRMADA])
 
 
+def _ocupadas_q():
+    limite_gracia = timezone.now() - timedelta(minutes=10)
+    return ~Q(estado=EstadoCita.CANCELADA) | Q(
+        estado=EstadoCita.CANCELADA,
+        fecha_cancelacion__gt=limite_gracia,
+    )
+
+
 def _inicio_dia(fecha):
     return datetime.combine(fecha, time.min) if fecha else None
 
@@ -70,6 +78,17 @@ def buscar_historial(cliente_id=None, servicio_id=None, desde=None, hasta=None, 
     return _filtrar(qs, cliente_id, servicio_id, desde, hasta, estado, busqueda, usuario_id is None)
 
 
+def buscar_bloqueos_agenda(desde, hasta):
+    """Citas que actualmente ocupan horario dentro del rango de fechas indicado."""
+    return (
+        _con_relaciones()
+        .filter(fecha_entrada__gte=desde, fecha_entrada__lt=hasta)
+        .filter(fecha_salida__isnull=False)
+        .filter(_ocupadas_q())
+        .order_by("fecha_entrada")
+    )
+
+
 def obtener(id_cita):
     return get_object_or_404(_con_relaciones(), pk=id_cita)
 
@@ -81,7 +100,10 @@ def calcular_fecha_salida(entrada):
 
 def buscar_solapamiento(entrada, salida, excluir_id=None, id_doctor=None):
     """Devuelve la fecha desde la que hay disponibilidad (MAX fecha_salida de las citas que solapan) o None."""
-    qs = Cita.objects.filter(fecha_entrada__lt=salida, fecha_salida__gt=entrada)
+    qs = Cita.objects.filter(
+        fecha_entrada__lt=salida,
+        fecha_salida__gt=entrada,
+    ).filter(_ocupadas_q())
     if excluir_id is not None:
         qs = qs.exclude(pk=excluir_id)
     if id_doctor is not None:
@@ -186,12 +208,17 @@ def actualizar(id_cita, fecha_entrada, id_servicio, id_cliente, estado, id_docto
         cita.doctor = doctor
         if estado:
             cita.estado = estado
+        if anterior != EstadoCita.CANCELADA and cita.estado == EstadoCita.CANCELADA:
+            cita.fecha_cancelacion = timezone.now()
+        elif cita.estado != EstadoCita.CANCELADA:
+            cita.fecha_cancelacion = None
         cita.save()
     # El correo se envía fuera de la transacción: un fallo SMTP no debe revertir la cita.
     from core import emails
 
     if anterior != EstadoCita.CONFIRMADA and cita.estado == EstadoCita.CONFIRMADA:
         emails.enviar_confirmacion_cita(cita)
+        emails.enviar_aviso_confirmacion_equipo(cita)
     if anterior != EstadoCita.CANCELADA and cita.estado == EstadoCita.CANCELADA:
         emails.enviar_cancelacion_cita(cita)
     return cita
@@ -226,6 +253,18 @@ def eliminar(id_cita):
     obtener(id_cita).delete()
 
 
+def _marcar_cancelada(cita):
+    if cita.estado not in (EstadoCita.PENDIENTE, EstadoCita.CONFIRMADA):
+        raise BusinessError("Esta cita no se puede cancelar.")
+    cita.estado = EstadoCita.CANCELADA
+    cita.fecha_cancelacion = timezone.now()
+    cita.save(update_fields=["estado", "fecha_cancelacion"])
+    from core import emails
+
+    emails.enviar_cancelacion_cita(cita)
+    return cita
+
+
 def cancelar_como_cliente(id_cita, usuario_id):
     """PENDIENTE: sin restricción. CONFIRMADA: hasta 2 horas antes. ATENDIDA/CANCELADA: no se puede."""
     cita = obtener(id_cita)
@@ -234,14 +273,15 @@ def cancelar_como_cliente(id_cita, usuario_id):
         if timezone.now() > cita.fecha_entrada - timedelta(hours=2):
             raise BusinessError(
                 "Solo se puede cancelar una cita hasta 2 horas antes de la cita, cualquier duda contacte al 318 5377946.")
-    elif cita.estado != EstadoCita.PENDIENTE:
-        raise BusinessError("Esta cita no se puede cancelar.")
-    cita.estado = EstadoCita.CANCELADA
-    cita.save(update_fields=["estado"])
-    from core import emails
+    return _marcar_cancelada(cita)
 
     emails.enviar_cancelacion_cita(cita)
+    emails.enviar_aviso_cancelacion_equipo(cita)
     return cita
+
+def cancelar_como_staff(id_cita):
+    """Administrador o empleado: cancela la cita de cualquier paciente, sin la regla de 2 horas."""
+    return _marcar_cancelada(obtener(id_cita))
 
 
 # ── Doctores ─────────────────────────────────────────────────────────
@@ -330,6 +370,18 @@ def restaurar(id_cita):
     if not cita.fecha_entrada or not cita.fecha_salida:
         raise BusinessError("La cita no tiene fechas válidas para restaurarse.")
     _bloquear_dia(cita.fecha_entrada)
+    if cita.estado == EstadoCita.CANCELADA:
+        cita_agendada = (
+            Cita.objects.filter(
+                _activas_q(),
+                fecha_entrada__lt=cita.fecha_salida,
+                fecha_salida__gt=cita.fecha_entrada,
+            )
+            .exclude(pk=cita.pk)
+            .exists()
+        )
+        if cita_agendada:
+            raise BusinessError("Ya hay una cita agendada, no se puede restaurar")
     if cita.fecha_entrada >= timezone.now():
         validar_reglas_agenda(cita.fecha_entrada, cita.fecha_salida, cita.pk, cita.doctor_id)
     else:
@@ -345,5 +397,6 @@ def restaurar(id_cita):
                 f"{choque.strftime('%I:%M %p').lstrip('0')}"
             )
     cita.estado = EstadoCita.PENDIENTE
-    cita.save(update_fields=["estado"])
+    cita.fecha_cancelacion = None
+    cita.save(update_fields=["estado", "fecha_cancelacion"])
     return cita

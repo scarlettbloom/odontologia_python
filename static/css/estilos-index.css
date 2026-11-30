@@ -426,7 +426,6 @@ footer {
 }
 .theme-toggle:hover, .theme-toggle:focus-visible { background: rgba(255, 255, 255, .16); }
 html[data-theme="dark"] body { background-color: #000; color: #fff; }
-html[data-theme="dark"] .title3,
 html[data-theme="dark"] .text4,
 html[data-theme="dark"] .recuadroA,
 html[data-theme="dark"] .recuadroB,

@@ -1,4 +1,5 @@
 """Pruebas de las reglas de negocio migradas desde Spring (citas, usuarios, inventario, seguridad)."""
+from io import BytesIO
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -6,6 +7,7 @@ import bcrypt
 from django.core import mail
 from django.test import Client, TestCase
 from django.utils import timezone
+from openpyxl import load_workbook
 
 from accounts import services as usuarios
 from accounts.models import Cliente, Rol, Usuario
@@ -65,13 +67,99 @@ class ReglasCitas(Base):
     def test_correo_solo_en_transicion(self):
         c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
         citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA)
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(len(mail.outbox), 3)
         self.assertEqual(mail.outbox[0].subject, "Confirmación de cita odontológica")
+        self.assertEqual(mail.outbox[0].to, [self.u1.email])
         self.assertTrue(any(a[0] == "cita.ics" for a in mail.outbox[0].attachments))
+        avisos_equipo = mail.outbox[1:]
+        self.assertEqual({mensaje.to[0] for mensaje in avisos_equipo}, {self.admin.email, self.emp.email})
+        for mensaje in avisos_equipo:
+            self.assertEqual(mensaje.subject, "Cita confirmada para un cliente")
+            contenido = mensaje.alternatives[0][0]
+            self.assertIn("Cliente Uno", contenido)
+            self.assertIn("Limpieza", contenido)
+            self.assertIn(manana(10).strftime("%d/%m/%Y"), contenido)
+            self.assertIn("calendar.google.com/calendar/render", contenido)
+            ics = next(adjunto for adjunto in mensaje.attachments if adjunto[0] == "cita.ics")
+            self.assertEqual(ics[2], "text/calendar")
+            self.assertIn("BEGIN:VCALENDAR", ics[1])
         citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA)  # CONFIRMADA -> CONFIRMADA
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(len(mail.outbox), 3)
         citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CANCELADA)
-        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(len(mail.outbox), 4)
+        self.assertIsNotNone(Cita.objects.get(pk=c.pk).fecha_cancelacion)
+
+    def test_horario_cancelado_se_libera_despues_de_diez_minutos(self):
+        entrada = manana(10)
+        cancelada = Cita.objects.create(
+            fecha_entrada=entrada,
+            fecha_salida=entrada + timedelta(hours=1),
+            fecha_cancelacion=timezone.now() - timedelta(minutes=9),
+            estado=EstadoCita.CANCELADA,
+            cliente=self.c1,
+            servicio=self.servicio,
+        )
+
+        with self.assertRaisesMessage(BusinessError, "Esta hora esta ocupada"):
+            citas.agendar(entrada, self.servicio.pk, self.c2.pk)
+
+        Cita.objects.filter(pk=cancelada.pk).update(
+            fecha_cancelacion=timezone.now() - timedelta(minutes=11)
+        )
+        cita_nueva = citas.agendar(entrada, self.servicio.pk, self.c2.pk)
+        self.assertEqual(cita_nueva.fecha_entrada, entrada)
+
+    def test_cita_atendida_sigue_bloqueando_el_horario(self):
+        entrada = manana(12)
+        Cita.objects.create(
+            fecha_entrada=entrada,
+            fecha_salida=entrada + timedelta(hours=1),
+            estado=EstadoCita.ATENDIDA,
+            cliente=self.c1,
+            servicio=self.servicio,
+        )
+
+        with self.assertRaisesMessage(BusinessError, "Esta hora esta ocupada"):
+            citas.agendar(entrada, self.servicio.pk, self.c2.pk)
+
+    def test_calendario_muestra_bloques_libres_y_citas_ocupadas(self):
+        entrada = manana(10)
+        citas.agendar(entrada, self.servicio.pk, self.c1.pk)
+        self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
+
+        respuesta = self.client.get(
+            f"/admin/citas/calendario?mes={entrada:%Y-%m}&dia={entrada:%Y-%m-%d}"
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(len(respuesta.context["citas_libres"]), 13)
+        self.assertEqual(len(respuesta.context["citas_ocupadas"]), 1)
+        self.assertContains(respuesta, "Horas Libres")
+        self.assertContains(respuesta, "Horas Ocupadas")
+
+    def test_restaurar_cancelada_con_cita_agendada_muestra_aviso(self):
+        entrada = manana(14)
+        citas.agendar(entrada, self.servicio.pk, self.c2.pk)
+        cancelada = Cita.objects.create(
+            fecha_entrada=entrada,
+            fecha_salida=entrada + timedelta(hours=1),
+            estado=EstadoCita.CANCELADA,
+            cliente=self.c1,
+            servicio=self.servicio,
+        )
+        self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
+
+        respuesta = self.client.post(
+            f"/admin/historial-citas/{cancelada.pk}/restaurar",
+            follow=True,
+        )
+
+        self.assertContains(
+            respuesta,
+            "Ya hay una cita agendada, no se puede restaurar",
+        )
+        cancelada.refresh_from_db()
+        self.assertEqual(cancelada.estado, EstadoCita.CANCELADA)
 
     def test_cliente_crea_pendiente_sin_correo(self):
         c = citas.agendar_como_cliente(manana(10), self.servicio.pk, self.u1.pk)
@@ -86,7 +174,9 @@ class ReglasCitas(Base):
     def test_cancelar_confirmada_regla_2_horas(self):
         lejos = citas.agendar(manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA)
         citas.cancelar_como_cliente(lejos.pk, self.u1.pk)
-        self.assertEqual(Cita.objects.get(pk=lejos.pk).estado, EstadoCita.CANCELADA)
+        cancelada = Cita.objects.get(pk=lejos.pk)
+        self.assertEqual(cancelada.estado, EstadoCita.CANCELADA)
+        self.assertIsNotNone(cancelada.fecha_cancelacion)
         cerca = Cita.objects.create(fecha_entrada=timezone.now() + timedelta(minutes=90), fecha_salida=timezone.now() + timedelta(minutes=150),
                                     estado=EstadoCita.CONFIRMADA, cliente=self.c1, servicio=self.servicio)
         with self.assertRaisesMessage(BusinessError, "2 horas antes"):
@@ -96,6 +186,23 @@ class ReglasCitas(Base):
         citas.cancelar_como_cliente(pend.pk, self.u1.pk)  # PENDIENTE: sin restricción
         with self.assertRaisesMessage(BusinessError, "no se puede cancelar"):
             citas.cancelar_como_cliente(pend.pk, self.u1.pk)  # ya CANCELADA
+
+    def test_cancelacion_cliente_avisa_al_equipo_sin_confirmar_citas(self):
+        cita = citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+
+        citas.cancelar_como_cliente(cita.pk, self.u1.pk)
+
+        self.assertEqual(len(mail.outbox), 3)
+        self.assertEqual(mail.outbox[0].to, [self.u1.email])
+        avisos_equipo = mail.outbox[1:]
+        self.assertEqual({mensaje.to[0] for mensaje in avisos_equipo}, {self.admin.email, self.emp.email})
+        for mensaje in avisos_equipo:
+            self.assertEqual(mensaje.subject, "Un cliente canceló una cita odontológica")
+            contenido = mensaje.alternatives[0][0]
+            self.assertIn("Cliente Uno", contenido)
+            self.assertIn("Limpieza", contenido)
+            self.assertIn(manana(10).strftime("%d/%m/%Y"), contenido)
+            self.assertNotEqual(mensaje.subject, "Confirmación de cita odontológica")
 
     def test_cliente_no_toca_citas_ajenas(self):
         from django.core.exceptions import PermissionDenied
@@ -179,6 +286,16 @@ class Seguridad(Base):
         self.assertEqual(self.client.get("/admin/citas").status_code, 403)
         self.assertEqual(self.client.get("/admin/proveedores").status_code, 403)
 
+    def test_historial_cliente_muestra_aviso_si_cancelo_por_error(self):
+        self.client.force_login(self.u1, backend="accounts.backends.UsuarioBackend")
+
+        respuesta = self.client.get("/cliente/historial-citas")
+
+        self.assertContains(
+            respuesta,
+            "Si cancelo su cita por error, contacte con el 318 5377946.",
+        )
+
     def test_anonimo_redirige_a_login(self):
         r = self.client.get("/admin/citas")
         self.assertEqual(r.status_code, 302)
@@ -209,6 +326,17 @@ class Seguridad(Base):
 class Flujos(Base):
     """Formularios HTML con _method=put/delete/patch (HiddenHttpMethodFilter)."""
 
+    def test_navbar_cliente_resalta_seccion_y_no_muestra_links_staff(self):
+        self.client.force_login(self.u1, backend="accounts.backends.UsuarioBackend")
+
+        citas_respuesta = self.client.get("/cliente/citas")
+        self.assertContains(citas_respuesta, 'href="/cliente/citas" aria-current="page"')
+        self.assertNotContains(citas_respuesta, 'href="/admin/citas"')
+        self.assertNotContains(citas_respuesta, 'href="/inventario"')
+
+        historial_respuesta = self.client.get("/cliente/historial-citas")
+        self.assertContains(historial_respuesta, 'href="/cliente/historial-citas" aria-current="page"')
+
     def test_crud_cita_desde_formularios(self):
         self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
         entrada = manana(10).strftime("%Y-%m-%dT%H:%M")
@@ -222,6 +350,21 @@ class Flujos(Base):
         self.assertIn("spreadsheetml", self.client.get(f"/admin/citas/{cita.pk}/excel")["Content-Type"])
         self.client.post(f"/admin/citas/{cita.pk}", {"_method": "delete"})
         self.assertEqual(Cita.objects.count(), 0)
+
+    def test_eliminar_cita_desde_historial(self):
+        self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
+        cita = Cita.objects.create(
+            fecha_entrada=manana(10),
+            fecha_salida=manana(11),
+            estado=EstadoCita.ATENDIDA,
+            cliente=self.c1,
+            servicio=self.servicio,
+        )
+
+        respuesta = self.client.post(f"/admin/historial-citas/{cita.pk}", {"_method": "delete"})
+
+        self.assertRedirects(respuesta, "/admin/historial-citas")
+        self.assertFalse(Cita.objects.filter(pk=cita.pk).exists())
 
     def test_put_y_delete_con_csrf_del_formulario(self):
         cliente = Client(enforce_csrf_checks=True)
@@ -259,9 +402,31 @@ class Flujos(Base):
         self.assertEqual((r.context["stats"].total_citas, r.context["stats"].ingresos), (1, Decimal("120000")))
         self.assertContains(self.client.get("/empleado/dashboard?anio=2020"), "no puede ser anterior")
 
+    def test_reportes_dashboard(self):
+        self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
+        cita = citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        Cita.objects.filter(pk=cita.pk).update(estado=EstadoCita.ATENDIDA)
+        ruta = f"/admin/dashboard/reporte/"
+        r = self.client.get(f"{ruta}pdf?anio={cita.fecha_entrada.year}")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "application/pdf")
+        r = self.client.get(f"{ruta}excel?anio={cita.fecha_entrada.year}")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("spreadsheetml", r["Content-Type"])
+        hoja = load_workbook(BytesIO(r.content), data_only=False).active
+        self.assertTrue(hoja.sheet_view.showGridLines)
+        self.assertEqual(hoja["A7"].value, "Métrica")
+        self.assertIsNone(hoja["C7"].fill.fill_type)
+        fila_cita = next(f for f in range(1, hoja.max_row + 1) if hoja.cell(f, 1).value == cita.pk)
+        self.assertEqual(hoja.cell(fila_cita, 3).value, self.u1.name)
+        self.assertEqual(hoja.cell(fila_cita, 4).value, self.servicio.nombre)
+        self.assertEqual(hoja.cell(fila_cita, 5).value, self.servicio.costo)
+        self.assertTrue(str(hoja.cell(fila_cita + 1, 5).value).startswith("=SUM("))
+
     def test_paginas_publicas(self):
-        for ruta in ("/", "/mision", "/vision", "/objetivos", "/servicios-publicos", "/servicios/publicos", "/login", "/register"):
+        for ruta in ("/", "/mision", "/vision", "/objetivos", "/servicios-publicos", "/login", "/register"):
             self.assertEqual(self.client.get(ruta).status_code, 200, ruta)
+        self.assertEqual(self.client.get("/servicios/publicos").status_code, 302)
 
 
 class Inventarios(Base):

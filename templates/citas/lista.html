@@ -10,9 +10,14 @@
             Gestión de Citas
         </h2>
 
-        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNueva">
-            <i class="fa-solid fa-plus"></i> Nueva cita
-        </button>
+        <div class="d-flex gap-2">
+            <a href="{{ base_url }}/calendario" class="btn btn-outline-primary">
+                <i class="fa-solid fa-calendar-days"></i> Calendario
+            </a>
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNueva">
+                <i class="fa-solid fa-plus"></i> Nueva cita
+            </button>
+        </div>
     </div>
 
     <form method="get" class="card shadow-sm border-0 mb-4">

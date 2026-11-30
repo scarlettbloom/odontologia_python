@@ -41,7 +41,8 @@ class SesionActivaPublicoMiddleware:
         usuario = getattr(request, "user", None)
         if request.method == "GET" and usuario is not None and usuario.is_authenticated:
             ruta = request.path if request.path == "/" else request.path.rstrip("/")
-            if ruta in RUTAS_PUBLICAS:
+            es_catalogo_servicios_cliente = ruta == "/servicios/publicos" and usuario.rol == "cliente"
+            if ruta in RUTAS_PUBLICAS and not es_catalogo_servicios_cliente:
                 respuesta = redirect(url_panel(usuario.rol))
                 respuesta["Cache-Control"] = NO_CACHE
                 return respuesta
