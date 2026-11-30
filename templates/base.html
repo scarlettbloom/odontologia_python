@@ -31,6 +31,7 @@
           {% if user.is_authenticated %}
           {% if user.rol == "administrador" %}
           <li class="nav-item"><a class="nav-link" href="/admin/citas">Citas</a></li>
+          <li class="nav-item"><a class="nav-link" href="/admin/doctores">Doctores</a></li>
           <li class="nav-item"><a class="nav-link" href="/admin/historial-citas">Historial de Citas</a></li>
           <li class="nav-item"><a class="nav-link" href="/admin/dashboard">Panel de Estadísticas</a></li>
           <li class="nav-item"><a class="nav-link" href="/servicios">Servicios</a></li>
@@ -39,6 +40,7 @@
           <li class="nav-item"><a class="nav-link" href="/admin/usuarios">Usuarios</a></li>
           {% elif user.rol == "empleado" %}
           <li class="nav-item"><a class="nav-link" href="/empleado/citas">Citas</a></li>
+          <li class="nav-item"><a class="nav-link" href="/empleado/doctores">Doctores</a></li>
           <li class="nav-item"><a class="nav-link" href="/empleado/historial-citas">Historial de Citas</a></li>
           <li class="nav-item"><a class="nav-link" href="/empleado/dashboard">Panel de Estadísticas</a></li>
           <li class="nav-item"><a class="nav-link" href="/servicios">Servicios</a></li>

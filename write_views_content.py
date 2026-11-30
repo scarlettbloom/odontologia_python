@@ -1,0 +1,318 @@
+content = """\"\"\"Controladores de citas. Un único conjunto de vistas atiende /admin/** y /empleado/** (antes 2 controladores duplicados).\"\"\"
+from functools import wraps
+
+from django.http import HttpResponse
+from django.shortcuts import redirect, render
+
+from accounts.models import Cliente, Rol
+from core import reportes
+from core.decorators import rol_requerido
+from core.exceptions import BusinessError
+from core.utils import flash_error, flash_ok, fmt_dt_12, parse_datetime_local, parse_entero, parse_fecha
+from servicios.models import Servicio
+
+from . import services
+from .models import Cita, EstadoCita, Doctor
+
+PANELES = {\"admin\": Rol.ADMINISTRADOR, \"empleado\": Rol.EMPLEADO}
+
+
+def por_panel(vista):
+    \"\"\"Restringe la vista al rol del panel de la URL (/admin -> administrador, /empleado -> empleado).\"\"\"
+
+    @wraps(vista)
+    def envoltura(request, panel, *args, **kwargs):
+        return rol_requerido(PANELES[panel])(vista)(request, panel, *args, **kwargs)
+
+    return envoltura
+
+
+def _filtros(g):
+    return dict(cliente_id=parse_entero(g.get(\"clienteId\")), servicio_id=parse_entero(g.get(\"servicioId\")),
+                desde=parse_fecha(g.get(\"fechaDesde\")), hasta=parse_fecha(g.get(\"fechaHasta\")),
+                estado=g.get(\"estado\") or None, busqueda=g.get(\"search\", \"\"))
+
+
+def _clientes():
+    return sorted(Cliente.objects.select_related(\"usuario\").filter(usuario__isnull=False), key=lambda c: c.usuario.name)
+
+
+def _ctx_panel(request, panel, citas, cita_editar=None):
+    return {\"citas\": citas, \"panel\": panel, \"base_url\": f\"/{panel}/citas\", \"clientes\": _clientes(),
+            \"servicios\": Servicio.objects.order_by(\"nombre\"), \"estados\": EstadoCita.choices,
+            \"doctores\": services.listar_doctores(), \"f\": request.GET, \"cita_editar\": cita_editar}
+
+
+# ── Admin / Empleado ────────────────────────────────────────────────
+@por_panel
+def citas_lista(request, panel):
+    if request.method == \"POST\":
+        p = request.POST
+        try:
+            id_doctor = parse_entero(p.get(\"iddoctor\"))
+            services.agendar(parse_datetime_local(p.get(\"fechaEntrada\")), parse_entero(p.get(\"idservicio\")),
+                             parse_entero(p.get(\"idcliente\")), p.get(\"estado\") or None, id_doctor)
+            flash_ok(request, \"Cita agendada correctamente.\")
+        except BusinessError as e:
+            flash_error(request, str(e))
+        return redirect(f\"/{panel}/citas\")
+    return render(request, \"citas/lista.html\", _ctx_panel(request, panel, services.buscar_activas(**_filtros(request.GET))))
+
+
+@por_panel
+def cita_editar(request, panel, id_cita):
+    return render(request, \"citas/lista.html\",
+                  _ctx_panel(request, panel, services.buscar_activas(), cita_editar=services.obtener(id_cita)))
+
+
+@por_panel
+def cita_detalle(request, panel, id_cita):
+    \"\"\"PUT = actualizar, DELETE = eliminar (formularios con _method).\"\"\"
+    if request.method == \"PUT\":
+        p = request.POST
+        try:
+            id_doctor = parse_entero(p.get(\"iddoctor\"))
+            services.actualizar(id_cita, parse_datetime_local(p.get(\"fechaEntrada\")), parse_entero(p.get(\"idservicio\")),
+                                parse_entero(p.get(\"idcliente\")), p.get(\"estado\") or None, id_doctor)
+            flash_ok(request, \"Cita actualizada correctamente.\")
+        except BusinessError as e:
+            flash_error(request, str(e))
+    elif request.method == \"DELETE\":
+        services.eliminar(id_cita)
+        flash_ok(request, \"Cita eliminada correctamente.\")
+    return redirect(f\"/{panel}/citas\")
+
+
+def _filas_staff(citas):
+    return [[c.pk, c.cliente.usuario.name if c.cliente and c.cliente.usuario else \"-\",
+             c.servicio.nombre if c.servicio else \"-\", c.doctor.nombre_completo if c.doctor else \"-\", fmt_dt_12(c.fecha_entrada), c.estado] for c in citas]
+
+
+def _criterios(g, con_cliente=True):
+    base = dict(Búsqueda=g.get(\"search\"), Servicio=g.get(\"servicioId\"), Desde=g.get(\"fechaDesde\"),
+                Hasta=g.get(\"fechaHasta\"), Estado=g.get(\"estado\"))
+    if con_cliente:
+        base[\"Cliente\"] = g.get(\"clienteId\")
+    return reportes.filtros(**base)
+
+
+@por_panel
+def citas_reporte(request, panel, formato):
+    citas = services.buscar_activas(**_filtros(request.GET))
+    return reportes.respuesta_reporte(formato, \"Reporte de citas\", [\"ID\", \"Paciente\", \"Servicio\", \"Doctor\", \"Entrada\", \"Estado\"],
+                                      _filas_staff(citas), _criterios(request.GET), \"citas\")
+
+
+@por_panel
+def cita_pdf(request, panel, id_cita):
+    r = HttpResponse(reportes.pdf_cita(services.obtener(id_cita)), content_type=\"application/pdf\")
+    r[\"Content-Disposition\"] = f'inline; filename=\"cita_{id_cita}.pdf\"'
+    return r
+
+
+@por_panel
+def cita_excel(request, panel, id_cita):
+    r = HttpResponse(reportes.excel_factura(services.obtener(id_cita)), content_type=reportes.MIME_XLSX)
+    r[\"Content-Disposition\"] = f'attachment; filename=\"Factura_{id_cita}.xlsx\"'
+    return r
+
+
+@por_panel
+def historial_lista(request, panel):
+    return render(request, \"citas/historial.html\", {
+        \"citas\": services.buscar_historial(**_filtros(request.GET)), \"panel\": panel, \"base_url\": f\"/{panel}/historial-citas\",
+        \"clientes\": _clientes(), \"servicios\": Servicio.objects.order_by(\"nombre\"), \"f\": request.GET,
+        \"estados\": [e for e in EstadoCita.choices if e[0] in (EstadoCita.ATENDIDA, EstadoCita.CANCELADA)]})
+
+
+@por_panel
+def historial_restaurar(request, panel, id_cita):
+    if request.method == \"POST\":
+        try:
+            services.restaurar(id_cita)
+            flash_ok(request, \"Cita restaurada correctamente. Volvió al listado como pendiente.\")
+        except BusinessError as e:
+            flash_error(request, str(e))
+    return redirect(f\"/{panel}/historial-citas\")
+
+
+@por_panel
+def historial_reporte(request, panel, formato):
+    citas = services.buscar_historial(**_filtros(request.GET))
+    return reportes.respuesta_reporte(formato, \"Reporte de historial de citas\",
+                                      [\"ID\", \"Paciente\", \"Servicio\", \"Doctor\", \"Entrada\", \"Estado\"], _filas_staff(citas),
+                                      _criterios(request.GET), \"historial-citas\")
+
+
+# ── Doctores ─────────────────────────────────────────────────────────
+@por_panel
+def doctores_lista(request, panel):
+    if request.method == \"POST\":
+        p = request.POST
+        try:
+            services.crear_doctor(
+                nombre=p.get(\"nombre\"),
+                apellido=p.get(\"apellido\"),
+                email=p.get(\"email\"),
+                telefono=p.get(\"telefono\") or None,
+                especialidad=p.get(\"especialidad\") or None,
+                numero_colegiado=p.get(\"numero_colegiado\") or None,
+                activo=p.get(\"activo\") == \"on\"
+            )
+            flash_ok(request, \"Doctor creado correctamente.\")
+        except BusinessError as e:
+            flash_error(request, str(e))
+        return redirect(f\"/{panel}/doctores\")
+    doctores = services.listar_doctores()
+    return render(request, \"citas/doctores.html\", {
+        \"doctores\": doctores, \"panel\": panel, \"base_url\": f\"/{panel}/doctores\", \"f\": request.GET
+    })
+
+
+@por_panel
+def doctor_crear(request, panel):
+    if request.method == \"POST\":
+        p = request.POST
+        try:
+            services.crear_doctor(
+                nombre=p.get(\"nombre\"),
+                apellido=p.get(\"apellido\"),
+                email=p.get(\"email\"),
+                telefono=p.get(\"telefono\") or None,
+                especialidad=p.get(\"especialidad\") or None,
+                numero_colegiado=p.get(\"numero_colegiado\") or None,
+                activo=p.get(\"activo\") == \"on\"
+            )
+            flash_ok(request, \"Doctor creado correctamente.\")
+        except BusinessError as e:
+            flash_error(request, str(e))
+        return redirect(f\"/{panel}/doctores\")
+    return render(request, \"citas/doctor_form.html\", {
+        \"panel\": panel, \"base_url\": f\"/{panel}/doctores\", \"doctor\": None
+    })
+
+
+@por_panel
+def doctor_editar(request, panel, id_doctor):
+    doctor = services.obtener_doctor(id_doctor)
+    if request.method == \"POST\":
+        p = request.POST
+        try:
+            services.actualizar_doctor(
+                id_doctor,
+                nombre=p.get(\"nombre\"),
+                apellido=p.get(\"apellido\"),
+                email=p.get(\"email\"),
+                telefono=p.get(\"telefono\") or None,
+                especialidad=p.get(\"especialidad\") or None,
+                numero_colegiado=p.get(\"numero_colegiado\") or None,
+                activo=p.get(\"activo\") == \"on\"
+            )
+            flash_ok(request, \"Doctor actualizado correctamente.\")
+        except BusinessError as e:
+            flash_error(request, str(e))
+        return redirect(f\"/{panel}/doctores\")
+    return render(request, \"citas/doctor_form.html\", {
+        \"panel\": panel, \"base_url\": f\"/{panel}/doctores\", \"doctor\": doctor
+    })
+
+
+@por_panel
+def doctor_eliminar(request, panel, id_doctor):
+    if request.method == \"POST\":
+        try:
+            services.eliminar_doctor(id_doctor)
+            flash_ok(request, \"Doctor eliminado correctamente.\")
+        except BusinessError as e:
+            flash_error(request, str(e))
+    return redirect(f\"/{panel}/doctores\")
+
+
+# ── Portal del cliente ──────────────────────────────────────────────
+def _filtros_cliente(g):
+    f = _filtros(g)
+    f.pop(\"cliente_id\")
+    return f
+
+
+def _ctx_cliente(request, citas, cita_editar=None):
+    return {\"citas\": citas, \"servicios\": Servicio.objects.order_by(\"nombre\"), \"estados\": EstadoCita.choices,
+            \"f\": request.GET, \"cita_editar\": cita_editar}
+
+
+@rol_requerido(Rol.CLIENTE)
+def cliente_citas(request):
+    if request.method == \"POST\":
+        try:
+            services.agendar_como_cliente(parse_datetime_local(request.POST.get(\"fechaEntrada\")),
+                                          parse_entero(request.POST.get(\"idservicio\")), request.user.pk)
+            flash_ok(request, \"Tu cita fue agendada correctamente.\")
+        except BusinessError as e:
+            flash_error(request, str(e))
+        return redirect(\"/cliente/citas\")
+    citas = services.buscar_activas(usuario_id=request.user.pk, **_filtros_cliente(request.GET))
+    return render(request, \"cliente/citas.html\", _ctx_cliente(request, citas))
+
+
+@rol_requerido(Rol.CLIENTE)
+def cliente_editar(request, id_cita):
+    cita = services.obtener(id_cita)
+    services.validar_propietario(cita, request.user.pk)  # solo citas propias
+    return render(request, \"cliente/citas.html\",
+                  _ctx_cliente(request, services.buscar_activas(usuario_id=request.user.pk), cita_editar=cita))
+
+
+@rol_requerido(Rol.CLIENTE)
+def cliente_detalle(request, id_cita):
+    \"\"\"PUT = reprogramar (vuelve a PENDIENTE); DELETE = cancelar.\"\"\"
+    try:
+        if request.method == \"PUT\":
+            services.actualizar_como_cliente(id_cita, parse_datetime_local(request.POST.get(\"fechaEntrada\")),
+                                             parse_entero(request.POST.get(\"idservicio\")), request.user.pk)
+            flash_ok(request, \"Tu cita fue actualizada correctamente.\")
+        elif request.method == \"DELETE\":
+            services.cancelar_como_cliente(id_cita, request.user.pk)
+            flash_ok(request, \"La cita fue cancelada correctamente.\")
+    except BusinessError as e:
+        flash_error(request, str(e))
+    return redirect(\"/cliente/citas\")
+
+
+@rol_requerido(Rol.CLIENTE)
+def cliente_pdf(request, id_cita):
+    cita = services.obtener(id_cita)
+    services.validar_propietario(cita, request.user.pk)
+    r = HttpResponse(reportes.pdf_cita(cita), content_type=\"application/pdf\")
+    r[\"Content-Disposition\"] = f'inline; filename=\"cita_{id_cita}.pdf\"'
+    return r
+
+
+def _filas_cliente(citas):
+    return [[c.pk, c.servicio.nombre if c.servicio else \"-\", fmt_dt_12(c.fecha_entrada), c.estado] for c in citas]
+
+
+@rol_requerido(Rol.CLIENTE)
+def cliente_reporte(request, formato):
+    citas = services.buscar_activas(usuario_id=request.user.pk, **_filtros_cliente(request.GET))
+    return reportes.respuesta_reporte(formato, \"Reporte de mis citas\", [\"ID\", \"Servicio\", \"Entrada\", \"Estado\"],
+                                      _filas_cliente(citas), _criterios(request.GET, False), \"mis-citas\")
+
+
+@rol_requerido(Rol.CLIENTE)
+def cliente_historial(request):
+    citas = services.buscar_historial(usuario_id=request.user.pk, **_filtros_cliente(request.GET))
+    return render(request, \"cliente/historial.html\", {
+        \"citas\": citas, \"servicios\": Servicio.objects.order_by(\"nombre\"), \"f\": request.GET,
+        \"estados\": [e for e in EstadoCita.choices if e[0] in (EstadoCita.ATENDIDA, EstadoCita.CANCELADA)]})
+
+
+@rol_requerido(Rol.CLIENTE)
+def cliente_historial_reporte(request, formato):
+    citas = services.buscar_historial(usuario_id=request.user.pk, **_filtros_cliente(request.GET))
+    return reportes.respuesta_reporte(formato, \"Reporte de mi historial de citas\", [\"ID\", \"Servicio\", \"Entrada\", \"Estado\"],
+                                      _filas_cliente(citas), _criterios(request.GET, False), \"mi-historial\")
+"""
+
+with open("citas/views.py", "w", encoding="utf-8") as f:
+    f.write(content)
+print("Done!")

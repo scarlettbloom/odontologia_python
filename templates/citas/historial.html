@@ -124,6 +124,7 @@
                     <th>#</th>
                     <th>Paciente</th>
                     <th>Servicio</th>
+                    <th>Doctor</th>
                     <th>Entrada</th>
                     <th>Estado</th>
                     <th class="text-end">Acciones</th>
@@ -136,6 +137,7 @@
                         <td>{{ c.pk }}</td>
                         <td>{{ c.cliente.usuario.name|default:"-" }}</td>
                         <td>{{ c.servicio.nombre|default:"-" }}</td>
+                        <td>{{ c.doctor.nombre_completo|default:"-" }}</td>
                         <td>{{ c.fecha_entrada|date:"d/m/Y g:i A" }}</td>
                         <td>
                             <span class="badge badge-estado-{{ c.estado|lower }}">
@@ -154,7 +156,7 @@
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="6" class="text-center text-muted py-4">
+                    <td colspan="7" class="text-center text-muted py-4">
                             No hay citas en el historial.
                         </td>
                     </tr>

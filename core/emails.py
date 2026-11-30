@@ -45,6 +45,7 @@ def _datos_cita(cita):
     servicio = cita.servicio.nombre if cita.servicio else "Consulta odontológica"
     return {
         "nombre": usuario.name, "email": usuario.email, "servicio": servicio,
+        "doctor": cita.doctor.nombre_completo if cita.doctor else "Por asignar",
         "fecha": cita.fecha_entrada.strftime("%d/%m/%Y"),
         "hora_inicio": cita.fecha_entrada.strftime("%I:%M %p").lstrip("0"),
         "hora_fin": cita.fecha_salida.strftime("%I:%M %p").lstrip("0"),

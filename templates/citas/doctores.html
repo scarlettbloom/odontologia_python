@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Doctores{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div><h2><i class="fa-solid fa-user-doctor text-primary"></i> Doctores</h2><p class="text-muted mb-0">Gestiona los profesionales disponibles para las citas.</p></div>
+    <a href="{{ base_url }}/nuevo" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Crear doctor</a>
+  </div>
+  <div class="table-responsive"><table class="table table-hover align-middle bg-white shadow-sm">
+    <thead class="table-primary"><tr><th>Nombre</th><th>Especialidad</th><th>Correo</th><th>Teléfono</th><th>Estado</th><th class="text-end">Acciones</th></tr></thead>
+    <tbody>{% for d in doctores %}<tr>
+      <td>{{ d.nombre_completo }}</td><td>{{ d.especialidad|default:"—" }}</td><td>{{ d.email }}</td><td>{{ d.telefono|default:"—" }}</td>
+      <td>{% if d.activo %}<span class="badge text-bg-success">Activo</span>{% else %}<span class="badge text-bg-secondary">Inactivo</span>{% endif %}</td>
+      <td class="text-end"><a href="{{ base_url }}/{{ d.pk }}/editar" class="btn btn-sm btn-outline-primary" title="Editar"><i class="fa-solid fa-pen"></i></a>
+        <form action="{{ base_url }}/{{ d.pk }}/eliminar" method="post" class="d-inline" onsubmit="return confirm('¿Eliminar este doctor?');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" title="Eliminar"><i class="fa-solid fa-trash"></i></button></form></td>
+    </tr>{% empty %}<tr><td colspan="6" class="text-center text-muted py-4">Todavía no hay doctores registrados.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endblock %}

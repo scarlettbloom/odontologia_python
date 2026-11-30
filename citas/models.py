@@ -8,6 +8,32 @@ class EstadoCita(models.TextChoices):
     ATENDIDA = "ATENDIDA", "Atendida"
 
 
+class Doctor(models.Model):
+    """Doctor odontólogo (tabla `doctor`)."""
+
+    id_doctor = models.AutoField(primary_key=True, db_column="iddoctor")
+    nombre = models.CharField(max_length=100)
+    apellido = models.CharField(max_length=100)
+    email = models.EmailField(max_length=255, unique=True)
+    telefono = models.CharField(max_length=20, null=True, blank=True)
+    especialidad = models.CharField(max_length=100, null=True, blank=True)
+    numero_colegiado = models.CharField(max_length=50, unique=True, null=True, blank=True)
+    activo = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True, null=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True)
+
+    class Meta:
+        db_table = "doctor"
+        ordering = ["apellido", "nombre"]
+
+    def __str__(self):
+        return f"Dr. {self.nombre} {self.apellido}"
+
+    @property
+    def nombre_completo(self):
+        return f"Dr. {self.nombre} {self.apellido}"
+
+
 class Cita(models.Model):
     """Cita odontológica (tabla `cita`)."""
 
@@ -18,6 +44,7 @@ class Cita(models.Model):
     tipo = models.CharField(max_length=50, null=True, blank=True)
     cliente = models.ForeignKey("accounts.Cliente", on_delete=models.PROTECT, null=True, db_column="idcliente")
     servicio = models.ForeignKey("servicios.Servicio", on_delete=models.PROTECT, null=True, db_column="idservicio")
+    doctor = models.ForeignKey("citas.Doctor", on_delete=models.PROTECT, db_column="iddoctor")
 
     class Meta:
         db_table = "cita"

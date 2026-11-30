@@ -108,6 +108,7 @@ def _filas_factura(cita):
     return [
         ("Factura N.", f"FAC-{cita.pk}"), ("Paciente", u.name if u else "-"), ("Correo", u.email if u else "-"),
         ("Servicio", cita.servicio.nombre if cita.servicio else "-"),
+          ("Doctor", cita.doctor.nombre_completo if cita.doctor else "-"),
         ("Precio", moneda(cita.servicio.costo) if cita.servicio else "-"),
         ("Fecha Entrada", fmt_dt_12(cita.fecha_entrada)),
         ("Estado", cita.estado)]

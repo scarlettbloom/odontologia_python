@@ -2,29 +2,27 @@
 
 Reglas: 1) no fechas pasadas, 2) dentro del horario laboral, 3) sin solapamientos, 4) duración fija de 1 hora.
 """
-from datetime import datetime, time, timedelta
 
+from datetime import datetime, time, timedelta
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Max, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-
 from accounts.models import Cliente
 from core.exceptions import BusinessError
 from servicios.models import Servicio
-
-from .models import Cita, EstadoCita
+from .models import Cita, EstadoCita, Doctor
 
 
 def _con_relaciones():
-    return Cita.objects.select_related("cliente__usuario", "servicio")
+    return Cita.objects.select_related("cliente__usuario", "servicio", "doctor")
 
 
 def _activas_q():
     """PENDIENTE y CONFIRMADA siempre; ATENDIDA y CANCELADA directo al historial"""
-    return Q(estado__in=[EstadoCita.PENDIENTE, EstadoCita.CONFIRMADA]) 
+    return Q(estado__in=[EstadoCita.PENDIENTE, EstadoCita.CONFIRMADA])
 
 
 def _inicio_dia(fecha):
@@ -81,15 +79,17 @@ def calcular_fecha_salida(entrada):
     return entrada + timedelta(hours=1)
 
 
-def buscar_solapamiento(entrada, salida, excluir_id=None):
+def buscar_solapamiento(entrada, salida, excluir_id=None, id_doctor=None):
     """Devuelve la fecha desde la que hay disponibilidad (MAX fecha_salida de las citas que solapan) o None."""
     qs = Cita.objects.filter(fecha_entrada__lt=salida, fecha_salida__gt=entrada)
     if excluir_id is not None:
         qs = qs.exclude(pk=excluir_id)
+    if id_doctor is not None:
+        qs = qs.filter(doctor_id=id_doctor)
     return qs.aggregate(m=Max("fecha_salida"))["m"]
 
 
-def validar_reglas_agenda(entrada, salida, excluir_id=None):
+def validar_reglas_agenda(entrada, salida, excluir_id=None, id_doctor=None):
     if entrada < timezone.now():
         raise BusinessError("No es posible agendar una cita en una fecha pasada.")
     apertura = time.fromisoformat(settings.HORARIO_APERTURA)
@@ -104,7 +104,7 @@ def validar_reglas_agenda(entrada, salida, excluir_id=None):
             "Las citas solo pueden agendarse dentro del horario laboral "
             f"({apertura.strftime('%I:%M %p').lstrip('0')} a {cierre.strftime('%I:%M %p').lstrip('0')})."
         )
-    disponible = buscar_solapamiento(entrada, salida, excluir_id)
+    disponible = buscar_solapamiento(entrada, salida, excluir_id, id_doctor)
     if disponible:
         raise BusinessError(
             f"Esta hora esta ocupada. Disponible desde: {disponible:%d/%m/%Y} "
@@ -132,40 +132,58 @@ def _cliente(id_cliente):
         raise BusinessError("Cliente no encontrado.")
 
 
+def _doctor(id_doctor):
+    """Obtiene un doctor por ID, validando que exista y esté activo."""
+    try:
+        doctor = Doctor.objects.get(pk=id_doctor)
+        if not doctor.activo:
+            raise BusinessError("El doctor seleccionado no está activo.")
+        return doctor
+    except Doctor.DoesNotExist:
+        raise BusinessError("Doctor no encontrado.")
+
+
 # ── Crear / actualizar / eliminar ───────────────────────────────────
 @transaction.atomic
-def agendar(fecha_entrada, id_servicio, id_cliente, estado=None):
+def agendar(fecha_entrada, id_servicio, id_cliente, estado=None, id_doctor=None):
     _bloquear_dia(fecha_entrada)
+    doctor = _doctor(id_doctor)
     salida = calcular_fecha_salida(fecha_entrada)
-    validar_reglas_agenda(fecha_entrada, salida)
-    cliente, servicio = _cliente(id_cliente), _servicio(id_servicio)
-    return Cita.objects.create(
-        fecha_entrada=fecha_entrada, fecha_salida=salida,
-        estado=estado or EstadoCita.PENDIENTE, cliente=cliente, servicio=servicio,
-    )
+    validar_reglas_agenda(fecha_entrada, salida, None, doctor.pk)
+    cliente = _cliente(id_cliente)
+    servicio = _servicio(id_servicio)
+    cita = Cita(fecha_entrada=fecha_entrada, fecha_salida=salida)
+    cita.cliente = cliente
+    cita.servicio = servicio
+    cita.doctor = doctor
+    if estado:
+        cita.estado = estado
+    cita.save()
 
 
-def agendar_como_cliente(fecha_entrada, id_servicio, usuario_id):
+def agendar_como_cliente(fecha_entrada, id_servicio, usuario_id, id_doctor):
     """El cliente nunca elige el estado (siempre PENDIENTE) y NO se envía correo al crear."""
     cliente = Cliente.objects.filter(usuario_id=usuario_id).first()
     if not cliente:
         raise BusinessError("Cliente no encontrado.")
-    return agendar(fecha_entrada, id_servicio, cliente.pk, EstadoCita.PENDIENTE)
+    agendar(fecha_entrada, id_servicio, cliente.pk, EstadoCita.PENDIENTE, id_doctor)
 
 
-def actualizar(id_cita, fecha_entrada, id_servicio, id_cliente, estado):
+def actualizar(id_cita, fecha_entrada, id_servicio, id_cliente, estado, id_doctor=None):
     """Admin/empleado. Correo solo en transición hacia CONFIRMADA o CANCELADA."""
     with transaction.atomic():
         _bloquear_dia(fecha_entrada)
         cita = obtener(id_cita)
+        doctor = _doctor(id_doctor)
         anterior = cita.estado
         salida = calcular_fecha_salida(fecha_entrada)
-        validar_reglas_agenda(fecha_entrada, salida, id_cita)
+        validar_reglas_agenda(fecha_entrada, salida, id_cita, doctor.pk)
         cita.fecha_entrada, cita.fecha_salida = fecha_entrada, salida
         if id_servicio:
             cita.servicio = _servicio(id_servicio)
         if id_cliente:
             cita.cliente = _cliente(id_cliente)
+        cita.doctor = doctor
         if estado:
             cita.estado = estado
         cita.save()
@@ -187,17 +205,19 @@ def validar_propietario(cita, usuario_id):
 
 
 @transaction.atomic
-def actualizar_como_cliente(id_cita, fecha_entrada, id_servicio, usuario_id):
+def actualizar_como_cliente(id_cita, fecha_entrada, id_servicio, usuario_id, id_doctor):
     """Tras editar, la cita vuelve a PENDIENTE para revisión. Sin correo."""
     _bloquear_dia(fecha_entrada)
     cita = obtener(id_cita)
     validar_propietario(cita, usuario_id)
+    doctor = _doctor(id_doctor)
     salida = calcular_fecha_salida(fecha_entrada)
-    validar_reglas_agenda(fecha_entrada, salida, id_cita)
+    validar_reglas_agenda(fecha_entrada, salida, id_cita, doctor.pk)
     cita.fecha_entrada, cita.fecha_salida = fecha_entrada, salida
     cita.estado = EstadoCita.PENDIENTE
     if id_servicio:
         cita.servicio = _servicio(id_servicio)
+    cita.doctor = doctor
     cita.save()
     return cita
 
@@ -224,6 +244,78 @@ def cancelar_como_cliente(id_cita, usuario_id):
     return cita
 
 
+# ── Doctores ─────────────────────────────────────────────────────────
+def listar_doctores(activos=True):
+    """Lista todos los doctores, opcionalmente filtrando solo activos."""
+    qs = Doctor.objects.all()
+    if activos:
+        qs = qs.filter(activo=True)
+    return qs.order_by("apellido", "nombre")
+
+
+def obtener_doctor(id_doctor):
+    """Obtiene un doctor por ID."""
+    return get_object_or_404(Doctor, pk=id_doctor)
+
+
+@transaction.atomic
+def crear_doctor(nombre, apellido, email, telefono=None, especialidad=None, numero_colegiado=None, activo=True):
+    """Crea un nuevo doctor."""
+    nombre = (nombre or "").strip()
+    apellido = (apellido or "").strip()
+    email = (email or "").strip().lower()
+    if not nombre or not apellido or not email:
+        raise BusinessError("Nombre, apellido y correo son obligatorios.")
+    if Doctor.objects.filter(email=email).exists():
+        raise BusinessError("Ya existe un doctor con ese email.")
+    if numero_colegiado and Doctor.objects.filter(numero_colegiado=numero_colegiado).exists():
+        raise BusinessError("Ya existe un doctor con ese número de colegiado.")
+    doctor = Doctor(
+        nombre=nombre,
+        apellido=apellido,
+        email=email,
+        telefono=telefono,
+        especialidad=especialidad,
+        numero_colegiado=numero_colegiado,
+        activo=activo,
+    )
+    doctor.save()
+    return doctor
+
+
+@transaction.atomic
+def actualizar_doctor(id_doctor, nombre, apellido, email, telefono=None, especialidad=None, numero_colegiado=None, activo=True):
+    """Actualiza un doctor existente."""
+    doctor = obtener_doctor(id_doctor)
+    nombre = (nombre or "").strip()
+    apellido = (apellido or "").strip()
+    email = (email or "").strip().lower()
+    if not nombre or not apellido or not email:
+        raise BusinessError("Nombre, apellido y correo son obligatorios.")
+    if Doctor.objects.filter(email=email).exclude(pk=id_doctor).exists():
+        raise BusinessError("Ya existe otro doctor con ese email.")
+    if numero_colegiado and Doctor.objects.filter(numero_colegiado=numero_colegiado).exclude(pk=id_doctor).exists():
+        raise BusinessError("Ya existe otro doctor con ese número de colegiado.")
+    doctor.nombre = nombre
+    doctor.apellido = apellido
+    doctor.email = email
+    doctor.telefono = telefono
+    doctor.especialidad = especialidad
+    doctor.numero_colegiado = numero_colegiado
+    doctor.activo = activo
+    doctor.save()
+    return doctor
+
+
+@transaction.atomic
+def eliminar_doctor(id_doctor):
+    """Elimina un doctor si no tiene citas asociadas."""
+    doctor = obtener_doctor(id_doctor)
+    if Cita.objects.filter(doctor=doctor).exists():
+        raise BusinessError("No se puede eliminar el doctor porque tiene citas asociadas.")
+    doctor.delete()
+
+
 @transaction.atomic
 def restaurar(id_cita):
     """Devuelve una cita ATENDIDA o CANCELADA al listado activo como PENDIENTE.
@@ -239,10 +331,11 @@ def restaurar(id_cita):
         raise BusinessError("La cita no tiene fechas válidas para restaurarse.")
     _bloquear_dia(cita.fecha_entrada)
     if cita.fecha_entrada >= timezone.now():
-        validar_reglas_agenda(cita.fecha_entrada, cita.fecha_salida, cita.pk)
+        validar_reglas_agenda(cita.fecha_entrada, cita.fecha_salida, cita.pk, cita.doctor_id)
     else:
         choque = (
-            Cita.objects.filter(_activas_q(), fecha_entrada__lt=cita.fecha_salida, fecha_salida__gt=cita.fecha_entrada)
+            Cita.objects.filter(_activas_q(), doctor_id=cita.doctor_id,
+                                fecha_entrada__lt=cita.fecha_salida, fecha_salida__gt=cita.fecha_entrada)
             .exclude(pk=cita.pk)
             .aggregate(m=Max("fecha_salida"))["m"]
         )

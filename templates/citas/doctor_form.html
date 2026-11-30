@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}{% if doctor %}Editar doctor{% else %}Crear doctor{% endif %}{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width: 760px">
+  <h2 class="mb-4">{% if doctor %}Editar doctor{% else %}Crear doctor{% endif %}</h2>
+  <form method="post" class="card shadow-sm border-0"><div class="card-body">{% csrf_token %}
+    <div class="row g-3">
+      <div class="col-md-6"><label class="form-label">Nombre</label><input name="nombre" maxlength="100" class="form-control" value="{{ doctor.nombre|default:'' }}" required></div>
+      <div class="col-md-6"><label class="form-label">Apellido</label><input name="apellido" maxlength="100" class="form-control" value="{{ doctor.apellido|default:'' }}" required></div>
+      <div class="col-md-6"><label class="form-label">Correo electrónico</label><input type="email" name="email" maxlength="255" class="form-control" value="{{ doctor.email|default:'' }}" required></div>
+      <div class="col-md-6"><label class="form-label">Teléfono</label><input name="telefono" maxlength="20" class="form-control" value="{{ doctor.telefono|default:'' }}"></div>
+      <div class="col-md-6"><label class="form-label">Especialidad</label><input name="especialidad" maxlength="100" class="form-control" value="{{ doctor.especialidad|default:'' }}"></div>
+      <div class="col-md-6"><label class="form-label">Número de colegiado</label><input name="numero_colegiado" maxlength="50" class="form-control" value="{{ doctor.numero_colegiado|default:'' }}"></div>
+      {% if doctor %}<div class="col-12 form-check ms-2"><input type="checkbox" name="activo" class="form-check-input" id="activo"{% if doctor.activo %} checked{% endif %}><label for="activo" class="form-check-label">Doctor activo y disponible para nuevas citas</label></div>{% endif %}
+    </div>
+  </div><div class="card-footer bg-white d-flex justify-content-end gap-2"><a href="{{ base_url }}" class="btn btn-outline-secondary">Cancelar</a><button class="btn btn-primary">Guardar</button></div></form>
+</div>
+{% endblock %}

@@ -101,6 +101,7 @@
                     <th>#</th>
                     <th>Paciente</th>
                     <th>Servicio</th>
+                    <th>Doctor</th>
                     <th>Entrada</th>
                     <th>Salida</th>
                     <th>Estado</th>
@@ -112,6 +113,7 @@
                     <td>{{ c.pk }}</td>
                     <td>{{ c.cliente.usuario.name|default:"-" }}</td>
                     <td>{{ c.servicio.nombre|default:"-" }}</td>
+                    <td>{{ c.doctor.nombre_completo|default:"-" }}</td>
                     <td>{{ c.fecha_entrada|date:"d/m/Y g:i A" }}</td>
                     <td>{{ c.fecha_salida|date:"d/m/Y g:i A" }}</td>
                     <td><span class="badge badge-estado-{{ c.estado|lower }}">{{ c.estado }}</span></td>
@@ -128,7 +130,7 @@
                     </td>
                 </tr>
                 {% empty %}<tr>
-                    <td colspan="7" class="text-center text-muted py-4">No hay citas registradas.</td>
+                    <td colspan="8" class="text-center text-muted py-4">No hay citas registradas.</td>
                 </tr>{% endfor %}
             </tbody>
         </table>
@@ -149,6 +151,7 @@
                 <div class="mb-3"><label class="form-label">Servicio</label><select name="idservicio"
                         class="form-select" required>{% for s in servicios %}<option value="{{ s.pk }}">{{ s.nombre }}
                         </option>{% endfor %}</select></div>
+                <div class="mb-3"><label class="form-label">Doctor</label><select name="iddoctor" class="form-select" required>{% for d in doctores %}<option value="{{ d.pk }}">{{ d.nombre_completo }}{% if d.especialidad %} · {{ d.especialidad }}{% endif %}</option>{% endfor %}</select></div>
                 <div class="mb-3"><label class="form-label">Fecha y hora de entrada</label><input type="datetime-local"
                         name="fechaEntrada" class="form-control" required></div>
                 <div class="mb-3"><label class="form-label">Estado</label><select name="estado" class="form-select"
@@ -193,6 +196,8 @@
                         {% endfor %}
                     </select>
                 </div>
+
+                <div class="mb-3"><label class="form-label">Doctor</label><select name="iddoctor" class="form-select" required>{% for d in doctores %}<option value="{{ d.pk }}"{% if d.pk == cita_editar.doctor_id %} selected{% endif %}>{{ d.nombre_completo }}{% if d.especialidad %} · {{ d.especialidad }}{% endif %}</option>{% endfor %}</select></div>
 
                 <div class="mb-3">
                     <label class="form-label">Fecha y hora de entrada</label>
