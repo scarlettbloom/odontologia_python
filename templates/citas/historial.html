@@ -115,7 +115,6 @@
 
             <tbody>
                 {% for c in citas %}
-<<<<<<< HEAD
                     <tr>
                         <td>{{ c.pk }}</td>
                         <td>{{ c.cliente.usuario.name|default:"-" }}</td>
@@ -143,42 +142,6 @@
                             No hay citas en el historial.
                         </td>
                     </tr>
-=======
-                <tr>
-                    <td>{{ c.pk }}</td>
-                    <td>{{ c.cliente.usuario.name|default:"-" }}</td>
-                    <td>{{ c.servicio.nombre|default:"-" }}</td>
-                    <td>{{ c.fecha_entrada|date:"d/m/Y g:i A" }}</td>
-                    <td>
-                        <span class="badge badge-estado-{{ c.estado|lower }}">
-                            {{ c.estado }}
-                        </span>
-                    </td>
-                    <td class="text-end table-actions">
-                        <form action="{{ base_url }}/{{ c.pk }}/restaurar" method="post" class="d-inline"
-                            onsubmit="return confirm('¿Restaurar esta cita al listado activo como pendiente?');">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-sm btn-outline-primary" title="Restaurar">
-                                <i class="fa-solid fa-rotate-left"></i>
-                            </button>
-                        </form>
-                        <form action="{{ base_url }}/{{ c.pk }}" method="post" class="d-inline"
-                            onsubmit="return confirm('¿Eliminar esta cita?');">
-                            {% csrf_token %}
-                            <input type="hidden" name="_method" value="delete">
-                            <button class="btn btn-sm btn-outline-dark" title="Eliminar"><i
-                                    class="fa-solid fa-trash"></i>
-                            </button>
-                        </form>
-                    </td>
-                </tr>
-                {% empty %}
-                <tr>
-                    <td colspan="6" class="text-center text-muted py-4">
-                        No hay citas en el historial.
-                    </td>
-                </tr>
->>>>>>> dfaee56659ae93a79dca388d9247a9d47fc873d2
                 {% endfor %}
             </tbody>
 

@@ -31,7 +31,6 @@
         <ul class="navbar-nav me-auto">
           {% if user.is_authenticated %}
           {% if user.rol == "administrador" %}
-<<<<<<< HEAD
           <li class="nav-item"><a class="nav-link" href="/admin/citas">Citas</a></li>
           <li class="nav-item"><a class="nav-link" href="/admin/doctores">Doctores</a></li>
           <li class="nav-item"><a class="nav-link" href="/admin/historial-citas">Historial de Citas</a></li>
@@ -47,21 +46,6 @@
           <li class="nav-item"><a class="nav-link" href="/empleado/dashboard">Panel de Estadísticas</a></li>
           <li class="nav-item"><a class="nav-link" href="/servicios">Servicios</a></li>
           <li class="nav-item"><a class="nav-link" href="/inventario">Inventario</a></li>
-=======
-          <li class="nav-item"><a class="nav-link{% if request.path == '/admin/citas' %} active{% endif %}" href="/admin/citas"{% if request.path == '/admin/citas' %} aria-current="page"{% endif %}>Citas</a></li>
-          <li class="nav-item"><a class="nav-link{% if request.path == '/admin/historial-citas' %} active{% endif %}" href="/admin/historial-citas"{% if request.path == '/admin/historial-citas' %} aria-current="page"{% endif %}>Historial de Citas</a></li>
-          <li class="nav-item"><a class="nav-link{% if request.path == '/admin/dashboard' %} active{% endif %}" href="/admin/dashboard"{% if request.path == '/admin/dashboard' %} aria-current="page"{% endif %}>Panel de Estadísticas</a></li>
-          <li class="nav-item"><a class="nav-link{% if request.path == '/servicios' %} active{% endif %}" href="/servicios"{% if request.path == '/servicios' %} aria-current="page"{% endif %}>Servicios</a></li>
-          <li class="nav-item"><a class="nav-link{% if request.path == '/inventario' %} active{% endif %}" href="/inventario"{% if request.path == '/inventario' %} aria-current="page"{% endif %}>Inventario</a></li>
-          <li class="nav-item"><a class="nav-link{% if request.path == '/admin/proveedores' %} active{% endif %}" href="/admin/proveedores"{% if request.path == '/admin/proveedores' %} aria-current="page"{% endif %}>Proveedores</a></li>
-          <li class="nav-item"><a class="nav-link{% if request.path == '/admin/usuarios' %} active{% endif %}" href="/admin/usuarios"{% if request.path == '/admin/usuarios' %} aria-current="page"{% endif %}>Usuarios</a></li>
-          {% elif user.rol == "empleado" %}
-          <li class="nav-item"><a class="nav-link{% if request.path == '/empleado/citas' %} active{% endif %}" href="/empleado/citas"{% if request.path == '/empleado/citas' %} aria-current="page"{% endif %}>Citas</a></li>
-          <li class="nav-item"><a class="nav-link{% if request.path == '/empleado/historial-citas' %} active{% endif %}" href="/empleado/historial-citas"{% if request.path == '/empleado/historial-citas' %} aria-current="page"{% endif %}>Historial de Citas</a></li>
-          <li class="nav-item"><a class="nav-link{% if request.path == '/empleado/dashboard' %} active{% endif %}" href="/empleado/dashboard"{% if request.path == '/empleado/dashboard' %} aria-current="page"{% endif %}>Panel de Estadísticas</a></li>
-          <li class="nav-item"><a class="nav-link{% if request.path == '/servicios' %} active{% endif %}" href="/servicios"{% if request.path == '/servicios' %} aria-current="page"{% endif %}>Servicios</a></li>
-          <li class="nav-item"><a class="nav-link{% if request.path == '/inventario' %} active{% endif %}" href="/inventario"{% if request.path == '/inventario' %} aria-current="page"{% endif %}>Inventario</a></li>
->>>>>>> dfaee56659ae93a79dca388d9247a9d47fc873d2
           {% else %}
           <li class="nav-item"><a class="nav-link{% if request.path == '/cliente/citas' or '/cliente/citas/' in request.path %} active{% endif %}" href="/cliente/citas"{% if request.path == '/cliente/citas' or '/cliente/citas/' in request.path %} aria-current="page"{% endif %}>Mis Citas</a></li>
           <li class="nav-item"><a class="nav-link{% if request.path == '/cliente/historial-citas' or '/cliente/historial-citas/' in request.path %} active{% endif %}" href="/cliente/historial-citas"{% if request.path == '/cliente/historial-citas' or '/cliente/historial-citas/' in request.path %} aria-current="page"{% endif %}>Historial de Citas</a></li>
