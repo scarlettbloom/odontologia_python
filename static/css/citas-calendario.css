@@ -104,6 +104,12 @@
   font-size: 0.9rem;
 }
 
+html[data-theme="dark"] .citas-periodos-grid .list-group-item {
+  background-color: transparent !important;
+  border-color: transparent;
+  box-shadow: none;
+}
+
 html[data-theme="dark"] .citas-agenda-titulo.libres {
   background: #285c44;
   color: #e2f2e8;

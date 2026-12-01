@@ -3,15 +3,15 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h2><i class="fa-solid fa-calendar-check text-primary"></i> Mis Citas</h2>
         <div class="d-flex gap-2">
-            <a href="/cliente/citas/calendario" class="btn btn-outline-primary">
+            <a href="/cliente/citas/calendario" class="btn btn-outline-primary btn-calendario">
                 <i class="fa-solid fa-calendar-days"></i> Calendario
             </a>
             <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNueva"><i
                     class="fa-solid fa-plus"></i> Agendar cita</button>
         </div>
     </div>
-    <div class="alert alert-info">Horario de atención: 6:00 AM a 8:00 PM. Las citas se agendan a la hora en punto (por
-        ejemplo, 10:00 am) y duran 1 hora. Las citas confirmadas se
+    <div class="alert alert-info">Horario de atención: lunes a viernes, 8:00 AM a 7:00 PM; sábados, 9:00 AM a 3:00 PM;
+        domingos cerrado. Las citas deben iniciar en punto (:00) y duran 1 hora. Las citas confirmadas se
         pueden cancelar hasta 2 horas antes.</div>
     <form method="get" class="card shadow-sm border-0 mb-4">
         <div class="card-body">
@@ -109,8 +109,8 @@
                         {% endfor %}
                     </select>
                 </div>
-                <div class="mb-3"><label class="form-label">Fecha y hora</label><input type="datetime-local"
-                        name="fechaEntrada" class="form-control" required></div>
+                {% include "citas/_selector_fecha_hora.html" with fecha_hora="" %}
+                <div class="form-text mb-3">Horario: lunes a viernes, 8:00 a. m. a 7:00 p. m.; sábados, 9:00 a. m. a 3:00 p. m.; domingos cerrado. La cita debe iniciar en punto (:00) y dura una hora.</div>
             </div>
             <div class="modal-footer"><button type="button" class="btn btn-secondary"
                     data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary">Agendar</button></div>
@@ -146,9 +146,7 @@
                         {% endfor %}
                     </select>
                 </div>
-                <div class="mb-3"><label class="form-label">Fecha y hora</label><input type="datetime-local"
-                        name="fechaEntrada" value="{{ cita_editar.fecha_entrada|date:'Y-m-d\TH:i' }}"
-                        class="form-control" required></div>
+                {% include "citas/_selector_fecha_hora.html" with fecha_hora=cita_editar.fecha_entrada %}
             </div>
             <div class="modal-footer"><a href="/cliente/citas" class="btn btn-secondary">Cancelar</a><button
                     class="btn btn-primary">Guardar</button></div>

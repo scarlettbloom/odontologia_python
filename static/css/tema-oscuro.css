@@ -356,6 +356,13 @@ html[data-theme="dark"] .btn-outline-primary {
   --bs-btn-hover-border-color: #536d67;
 }
 
+html[data-theme="dark"] .btn-calendario {
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: #465f59;
+  --bs-btn-active-border-color: #465f59;
+  --bs-btn-focus-shadow-rgb: 83, 109, 103;
+}
+
 html[data-theme="dark"] .btn-cancelar-cita {
   --bs-btn-color: #f0b5b9;
   --bs-btn-border-color: #c76b73;

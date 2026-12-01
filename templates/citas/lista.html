@@ -11,7 +11,7 @@
         </h2>
 
         <div class="d-flex gap-2">
-            <a href="{{ base_url }}/calendario" class="btn btn-outline-primary">
+            <a href="{{ base_url }}/calendario" class="btn btn-outline-primary btn-calendario">
                 <i class="fa-solid fa-calendar-days"></i> Calendario
             </a>
             <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNueva">
@@ -157,10 +157,8 @@
                         class="form-select" required>{% for s in servicios %}<option value="{{ s.pk }}">{{ s.nombre }}
                         </option>{% endfor %}</select></div>
                 <div class="mb-3"><label class="form-label">Doctor</label><select name="iddoctor" class="form-select" required>{% for d in doctores %}<option value="{{ d.pk }}">{{ d.nombre_completo }}{% if d.especialidad %} · {{ d.especialidad }}{% endif %}</option>{% endfor %}</select></div>
-                <div class="mb-3"><label class="form-label">Fecha y hora de entrada</label><input type="datetime-local"
-                        name="fechaEntrada" class="form-control" required>
-                    <div class="form-text">Selecciona una hora en punto (por ejemplo, 10:00). Cada cita dura una hora.</div>
-                </div>
+                {% include "citas/_selector_fecha_hora.html" with fecha_hora="" %}
+                <div class="form-text mb-3">Horario: lunes a viernes, 8:00 a. m. a 7:00 p. m.; sábados, 9:00 a. m. a 3:00 p. m.; domingos cerrado. La cita debe iniciar en punto (:00) y dura una hora.</div>
                 <div class="mb-3"><label class="form-label">Estado</label><select name="estado" class="form-select"
                         required>{% for v, l in estados %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
                 </div>
@@ -206,12 +204,8 @@
 
                 <div class="mb-3"><label class="form-label">Doctor</label><select name="iddoctor" class="form-select" required>{% for d in doctores %}<option value="{{ d.pk }}"{% if d.pk == cita_editar.doctor_id %} selected{% endif %}>{{ d.nombre_completo }}{% if d.especialidad %} · {{ d.especialidad }}{% endif %}</option>{% endfor %}</select></div>
 
-                <div class="mb-3">
-                    <label class="form-label">Fecha y hora de entrada</label>
-                    <input type="datetime-local" name="fechaEntrada"
-                        value="{{ cita_editar.fecha_entrada|date:'Y-m-d\TH:i' }}" class="form-control" required>
-                    <div class="form-text">Selecciona una hora en punto (por ejemplo, 10:00). Cada cita dura una hora.</div>
-                </div>
+                {% include "citas/_selector_fecha_hora.html" with fecha_hora=cita_editar.fecha_entrada %}
+                <div class="form-text mb-3">Horario: lunes a viernes, 8:00 a. m. a 7:00 p. m.; sábados, 9:00 a. m. a 3:00 p. m.; domingos cerrado. La cita debe iniciar en punto (:00) y dura una hora.</div>
 
                 <div class="mb-3">
                     <label class="form-label">Estado</label>

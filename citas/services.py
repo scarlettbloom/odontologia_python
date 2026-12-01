@@ -98,6 +98,18 @@ def calcular_fecha_salida(entrada):
     return entrada + timedelta(hours=1)
 
 
+def horario_dia(fecha):
+    """Devuelve el horario de citas del día o None cuando la clínica está cerrada."""
+    if fecha.weekday() == 6:
+        return None
+    if fecha.weekday() == 5:
+        return (
+            time.fromisoformat(settings.HORARIO_APERTURA_SABADO),
+            time.fromisoformat(settings.HORARIO_CIERRE_SABADO),
+        )
+    return time.fromisoformat(settings.HORARIO_APERTURA), time.fromisoformat(settings.HORARIO_CIERRE)
+
+
 def buscar_solapamiento(entrada, salida, excluir_id=None, id_doctor=None):
     """Devuelve la fecha desde la que hay disponibilidad (MAX fecha_salida de las citas que solapan) o None."""
     qs = Cita.objects.filter(
@@ -116,14 +128,18 @@ def validar_reglas_agenda(entrada, salida, excluir_id=None, id_doctor=None):
         raise BusinessError("No es posible agendar una cita en una fecha pasada.")
     if entrada.minute or entrada.second or entrada.microsecond:
         raise BusinessError("Las citas deben iniciar en una hora exacta, por ejemplo, 10:00.")
-    apertura = time.fromisoformat(settings.HORARIO_APERTURA)
-    cierre = time.fromisoformat(settings.HORARIO_CIERRE)
-    if salida.time() > cierre:
+    horario = horario_dia(entrada.date())
+    if horario is None:
+        raise BusinessError("No se pueden agendar citas los domingos; la clínica permanece cerrada.")
+    apertura, cierre = horario
+    cierre_dia = datetime.combine(entrada.date(), cierre)
+    if salida.date() != entrada.date() or salida > cierre_dia:
         hora_cierre = cierre.strftime("%I:%M %p").lstrip("0")
         raise BusinessError(
             f"La cita terminaría después del horario de atención, que finaliza a las {hora_cierre}."
         )
-    if not (apertura <= entrada.time() <= cierre and apertura <= salida.time() <= cierre):
+    apertura_dia = datetime.combine(entrada.date(), apertura)
+    if entrada < apertura_dia or salida > cierre_dia:
         raise BusinessError(
             "Las citas solo pueden agendarse dentro del horario laboral "
             f"({apertura.strftime('%I:%M %p').lstrip('0')} a {cierre.strftime('%I:%M %p').lstrip('0')})."
@@ -183,6 +199,7 @@ def agendar(fecha_entrada, id_servicio, id_cliente, estado=None, id_doctor=None)
     if estado:
         cita.estado = estado
     cita.save()
+    return cita
 
 
 def agendar_como_cliente(fecha_entrada, id_servicio, usuario_id, id_doctor):
@@ -190,7 +207,7 @@ def agendar_como_cliente(fecha_entrada, id_servicio, usuario_id, id_doctor):
     cliente = Cliente.objects.filter(usuario_id=usuario_id).first()
     if not cliente:
         raise BusinessError("Cliente no encontrado.")
-    agendar(fecha_entrada, id_servicio, cliente.pk, EstadoCita.PENDIENTE, id_doctor)
+    return agendar(fecha_entrada, id_servicio, cliente.pk, EstadoCita.PENDIENTE, id_doctor)
 
 
 def actualizar(id_cita, fecha_entrada, id_servicio, id_cliente, estado, id_doctor=None):
@@ -275,9 +292,9 @@ def cancelar_como_cliente(id_cita, usuario_id):
         if timezone.now() > cita.fecha_entrada - timedelta(hours=2):
             raise BusinessError(
                 "Solo se puede cancelar una cita hasta 2 horas antes de la cita, cualquier duda contacte al 318 5377946.")
-    return _marcar_cancelada(cita)
+    cita = _marcar_cancelada(cita)
+    from core import emails
 
-    emails.enviar_cancelacion_cita(cita)
     emails.enviar_aviso_cancelacion_equipo(cita)
     return cita
 

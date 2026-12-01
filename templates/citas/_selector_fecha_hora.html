@@ -1,0 +1,16 @@
+<div class="mb-3" data-cita-selector>
+    <input type="hidden" name="fechaEntrada" value="{{ fecha_hora|date:'Y-m-d\TH:i' }}" data-cita-fecha-hora>
+    <div class="row g-2">
+        <div class="col-sm-5">
+            <label class="form-label">Fecha</label>
+            <input type="date" class="form-control" data-cita-fecha required>
+        </div>
+        <div class="col-sm-7">
+            <label class="form-label">Hora de inicio</label>
+            <select class="form-select" data-cita-hora required disabled>
+                <option value="">Selecciona una fecha primero</option>
+            </select>
+            <div class="form-text" data-cita-cerrado hidden>La clínica permanece cerrada los domingos.</div>
+        </div>
+    </div>
+</div>

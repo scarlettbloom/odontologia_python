@@ -1,6 +1,6 @@
 """Pruebas de las reglas de negocio migradas desde Spring (citas, usuarios, inventario, seguridad)."""
 from io import BytesIO
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 import bcrypt
@@ -20,7 +20,10 @@ from servicios.models import Servicio
 
 
 def manana(hora=10):
-    return (timezone.now() + timedelta(days=1)).replace(hour=hora, minute=0, second=0, microsecond=0)
+    fecha = timezone.now() + timedelta(days=1)
+    while fecha.weekday() >= 5:
+        fecha += timedelta(days=1)
+    return fecha.replace(hour=hora, minute=0, second=0, microsecond=0)
 
 
 class Base(TestCase):
@@ -31,26 +34,27 @@ class Base(TestCase):
         self.u1 = Usuario.objects.create_user("c1@x.com", "Clave*123", name="Cliente Uno", rol=Rol.CLIENTE)
         self.u2 = Usuario.objects.create_user("c2@x.com", "Clave*123", name="Cliente Dos", rol=Rol.CLIENTE)
         self.c1, self.c2 = Cliente.objects.create(usuario=self.u1), Cliente.objects.create(usuario=self.u2)
+        self.doctor = Doctor.objects.create(nombre="Ana", apellido="Doctora", email="doctor-base@example.com")
 
 
 class ReglasCitas(Base):
     def test_duracion_una_hora(self):
-        c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk, id_doctor=self.doctor.pk)
         self.assertEqual(c.fecha_salida - c.fecha_entrada, timedelta(hours=1))
         self.assertEqual(c.estado, EstadoCita.PENDIENTE)
 
     def test_fecha_pasada(self):
         with self.assertRaisesMessage(BusinessError, "fecha pasada"):
-            citas.agendar(timezone.now() - timedelta(days=1), self.servicio.pk, self.c1.pk)
+            citas.agendar(timezone.now() - timedelta(days=1), self.servicio.pk, self.c1.pk, id_doctor=self.doctor.pk)
 
     def test_fuera_de_horario(self):
         with self.assertRaisesMessage(BusinessError, "horario laboral"):
-            citas.agendar(manana(5), self.servicio.pk, self.c1.pk)
+            citas.agendar(manana(5), self.servicio.pk, self.c1.pk, id_doctor=self.doctor.pk)
         with self.assertRaisesMessage(
-            BusinessError, "La cita terminaría después del horario de atención, que finaliza a las 8:00 PM."
+            BusinessError, "La cita terminaría después del horario de atención, que finaliza a las 7:00 PM."
         ):
-            citas.agendar(manana(20), self.servicio.pk, self.c1.pk)
-        citas.agendar(manana(19), self.servicio.pk, self.c1.pk)  # 19:00-20:00 es válido
+            citas.agendar(manana(19), self.servicio.pk, self.c1.pk, id_doctor=self.doctor.pk)
+        citas.agendar(manana(18), self.servicio.pk, self.c1.pk, id_doctor=self.doctor.pk)  # 18:00-19:00 es válido
 
     def test_regla_agenda_rechaza_inicio_fuera_de_hora_exacta(self):
         entrada = manana(10).replace(minute=30)
@@ -84,12 +88,12 @@ class ReglasCitas(Base):
         )
 
     def test_editar_no_choca_consigo_misma(self):
-        c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
-        citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.PENDIENTE)
+        c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk, id_doctor=self.doctor.pk)
+        citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.PENDIENTE, id_doctor=self.doctor.pk)
 
     def test_correo_solo_en_transicion(self):
-        c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
-        citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA)
+        c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk, id_doctor=self.doctor.pk)
+        citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA, id_doctor=self.doctor.pk)
         self.assertEqual(len(mail.outbox), 3)
         self.assertEqual(mail.outbox[0].subject, "Confirmación de cita odontológica")
         self.assertEqual(mail.outbox[0].to, [self.u1.email])
@@ -106,9 +110,9 @@ class ReglasCitas(Base):
             ics = next(adjunto for adjunto in mensaje.attachments if adjunto[0] == "cita.ics")
             self.assertEqual(ics[2], "text/calendar")
             self.assertIn("BEGIN:VCALENDAR", ics[1])
-        citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA)  # CONFIRMADA -> CONFIRMADA
+        citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA, id_doctor=self.doctor.pk)  # CONFIRMADA -> CONFIRMADA
         self.assertEqual(len(mail.outbox), 3)
-        citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CANCELADA)
+        citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CANCELADA, id_doctor=self.doctor.pk)
         self.assertEqual(len(mail.outbox), 4)
         self.assertIsNotNone(Cita.objects.get(pk=c.pk).fecha_cancelacion)
 
@@ -121,15 +125,16 @@ class ReglasCitas(Base):
             estado=EstadoCita.CANCELADA,
             cliente=self.c1,
             servicio=self.servicio,
+            doctor=self.doctor,
         )
 
         with self.assertRaisesMessage(BusinessError, "Esta hora esta ocupada"):
-            citas.agendar(entrada, self.servicio.pk, self.c2.pk)
+            citas.agendar(entrada, self.servicio.pk, self.c2.pk, id_doctor=self.doctor.pk)
 
         Cita.objects.filter(pk=cancelada.pk).update(
             fecha_cancelacion=timezone.now() - timedelta(minutes=11)
         )
-        cita_nueva = citas.agendar(entrada, self.servicio.pk, self.c2.pk)
+        cita_nueva = citas.agendar(entrada, self.servicio.pk, self.c2.pk, id_doctor=self.doctor.pk)
         self.assertEqual(cita_nueva.fecha_entrada, entrada)
 
     def test_cita_atendida_sigue_bloqueando_el_horario(self):
@@ -140,13 +145,16 @@ class ReglasCitas(Base):
             estado=EstadoCita.ATENDIDA,
             cliente=self.c1,
             servicio=self.servicio,
+            doctor=self.doctor,
         )
 
         with self.assertRaisesMessage(BusinessError, "Esta hora esta ocupada"):
-            citas.agendar(entrada, self.servicio.pk, self.c2.pk)
+            citas.agendar(entrada, self.servicio.pk, self.c2.pk, id_doctor=self.doctor.pk)
 
     def test_calendario_muestra_bloques_libres_y_citas_ocupadas(self):
-        entrada = manana(10)
+        hoy = timezone.now().date()
+        dias_hasta_semana = min((dia - hoy.weekday()) % 7 or 7 for dia in range(5))
+        entrada = datetime.combine(hoy + timedelta(days=dias_hasta_semana), time(10))
         doctor = Doctor.objects.create(
             nombre="Ana",
             apellido="Doctora",
@@ -181,14 +189,15 @@ class ReglasCitas(Base):
         )
 
         self.assertEqual(respuesta.status_code, 200)
-        self.assertEqual(len(respuesta.context["citas_libres"]), 12)
-        self.assertEqual(len(respuesta.context["citas_libres_manana"]), 5)
-        self.assertEqual(len(respuesta.context["citas_libres_tarde"]), 7)
+        self.assertEqual(len(respuesta.context["citas_libres"]), 9)
+        self.assertEqual(len(respuesta.context["citas_libres_manana"]), 3)
+        self.assertEqual(len(respuesta.context["citas_libres_tarde"]), 6)
         self.assertEqual(respuesta.context["horas_ocupadas"], 2)
         self.assertEqual(len(respuesta.context["citas_ocupadas"]), 3)
         self.assertEqual(len(respuesta.context["citas_ocupadas_manana"]), 2)
         self.assertEqual(len(respuesta.context["citas_ocupadas_tarde"]), 1)
-        self.assertContains(respuesta, "Horas Libres")
+        self.assertContains(respuesta, "Horarios de inicio libres")
+        self.assertNotContains(respuesta, "inicios disponibles son cada 30 minutos")
         self.assertContains(respuesta, "Horas Ocupadas")
         self.assertContains(respuesta, "Mañana")
         self.assertContains(respuesta, "Tarde")
@@ -217,13 +226,14 @@ class ReglasCitas(Base):
 
     def test_restaurar_cancelada_con_cita_agendada_muestra_aviso(self):
         entrada = manana(14)
-        citas.agendar(entrada, self.servicio.pk, self.c2.pk)
+        citas.agendar(entrada, self.servicio.pk, self.c2.pk, id_doctor=self.doctor.pk)
         cancelada = Cita.objects.create(
             fecha_entrada=entrada,
             fecha_salida=entrada + timedelta(hours=1),
             estado=EstadoCita.CANCELADA,
             cliente=self.c1,
             servicio=self.servicio,
+            doctor=self.doctor,
         )
         self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
 
@@ -240,33 +250,33 @@ class ReglasCitas(Base):
         self.assertEqual(cancelada.estado, EstadoCita.CANCELADA)
 
     def test_cliente_crea_pendiente_sin_correo(self):
-        c = citas.agendar_como_cliente(manana(10), self.servicio.pk, self.u1.pk)
+        c = citas.agendar_como_cliente(manana(10), self.servicio.pk, self.u1.pk, self.doctor.pk)
         self.assertEqual(c.estado, EstadoCita.PENDIENTE)
         self.assertEqual(len(mail.outbox), 0)
 
     def test_cliente_edita_y_vuelve_a_pendiente(self):
-        c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA)
-        c = citas.actualizar_como_cliente(c.pk, manana(12), self.servicio.pk, self.u1.pk)
+        c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA, self.doctor.pk)
+        c = citas.actualizar_como_cliente(c.pk, manana(12), self.servicio.pk, self.u1.pk, self.doctor.pk)
         self.assertEqual(c.estado, EstadoCita.PENDIENTE)
 
     def test_cancelar_confirmada_regla_2_horas(self):
-        lejos = citas.agendar(manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA)
+        lejos = citas.agendar(manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA, self.doctor.pk)
         citas.cancelar_como_cliente(lejos.pk, self.u1.pk)
         cancelada = Cita.objects.get(pk=lejos.pk)
         self.assertEqual(cancelada.estado, EstadoCita.CANCELADA)
         self.assertIsNotNone(cancelada.fecha_cancelacion)
         cerca = Cita.objects.create(fecha_entrada=timezone.now() + timedelta(minutes=90), fecha_salida=timezone.now() + timedelta(minutes=150),
-                                    estado=EstadoCita.CONFIRMADA, cliente=self.c1, servicio=self.servicio)
+                                    estado=EstadoCita.CONFIRMADA, cliente=self.c1, servicio=self.servicio, doctor=self.doctor)
         with self.assertRaisesMessage(BusinessError, "2 horas antes"):
             citas.cancelar_como_cliente(cerca.pk, self.u1.pk)
         pend = Cita.objects.create(fecha_entrada=timezone.now() + timedelta(minutes=30), fecha_salida=timezone.now() + timedelta(minutes=90),
-                                   estado=EstadoCita.PENDIENTE, cliente=self.c1, servicio=self.servicio)
+                                   estado=EstadoCita.PENDIENTE, cliente=self.c1, servicio=self.servicio, doctor=self.doctor)
         citas.cancelar_como_cliente(pend.pk, self.u1.pk)  # PENDIENTE: sin restricción
         with self.assertRaisesMessage(BusinessError, "no se puede cancelar"):
             citas.cancelar_como_cliente(pend.pk, self.u1.pk)  # ya CANCELADA
 
     def test_cancelacion_cliente_avisa_al_equipo_sin_confirmar_citas(self):
-        cita = citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        cita = citas.agendar(manana(10), self.servicio.pk, self.c1.pk, id_doctor=self.doctor.pk)
 
         citas.cancelar_como_cliente(cita.pk, self.u1.pk)
 
@@ -285,17 +295,17 @@ class ReglasCitas(Base):
     def test_cliente_no_toca_citas_ajenas(self):
         from django.core.exceptions import PermissionDenied
 
-        c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk, id_doctor=self.doctor.pk)
         with self.assertRaises(PermissionDenied):
             citas.cancelar_como_cliente(c.pk, self.u2.pk)
         with self.assertRaises(PermissionDenied):
-            citas.actualizar_como_cliente(c.pk, manana(12), self.servicio.pk, self.u2.pk)
+            citas.actualizar_como_cliente(c.pk, manana(12), self.servicio.pk, self.u2.pk, self.doctor.pk)
 
     def test_visibilidad_activas_e_historial(self):
         ahora = timezone.now()
         def mk(estado, dias):
             e = ahora - timedelta(days=dias)
-            return Cita.objects.create(fecha_entrada=e, fecha_salida=e + timedelta(hours=1), estado=estado, cliente=self.c1, servicio=self.servicio)
+            return Cita.objects.create(fecha_entrada=e, fecha_salida=e + timedelta(hours=1), estado=estado, cliente=self.c1, servicio=self.servicio, doctor=self.doctor)
         pend_vieja, aten_reciente, aten_vieja, canc_vieja = mk("PENDIENTE", 10), mk("ATENDIDA", 1), mk("ATENDIDA", 5), mk("CANCELADA", 5)
         activas = {c.pk for c in citas.buscar_activas()}
         self.assertEqual(activas, {pend_vieja.pk})
@@ -316,7 +326,7 @@ class ReglasUsuarios(Base):
     def test_no_eliminar_unico_admin_ni_cliente_con_citas(self):
         with self.assertRaisesMessage(BusinessError, "único administrador"):
             usuarios.eliminar(self.admin.pk)
-        citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        citas.agendar(manana(10), self.servicio.pk, self.c1.pk, id_doctor=self.doctor.pk)
         with self.assertRaisesMessage(BusinessError, "citas relacionadas"):
             usuarios.eliminar(self.u1.pk)
         usuarios.eliminar(self.u2.pk)
@@ -333,7 +343,7 @@ class ReglasUsuarios(Base):
     def test_servicio_con_citas_no_se_elimina(self):
         from servicios import services as sv
 
-        citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        citas.agendar(manana(10), self.servicio.pk, self.c1.pk, id_doctor=self.doctor.pk)
         with self.assertRaisesMessage(BusinessError, "citas relacionadas"):
             sv.eliminar(self.servicio.pk)
 
@@ -361,8 +371,9 @@ class Seguridad(Base):
         respuesta = self.client.get("/admin/citas")
 
         self.assertEqual(respuesta.status_code, 200)
-        self.assertNotContains(respuesta, 'step="3600"')
-        self.assertContains(respuesta, "Selecciona una hora en punto")
+        self.assertContains(respuesta, 'data-cita-hora')
+        self.assertContains(respuesta, 'data-cita-cerrado hidden')
+        self.assertContains(respuesta, "Horario: lunes a viernes")
 
     def test_login_con_hash_bcrypt_de_spring(self):
         hash_spring = bcrypt.hashpw(b"Demo123*", bcrypt.gensalt(10, prefix=b"2a")).decode()
@@ -443,11 +454,12 @@ class Flujos(Base):
     def test_crud_cita_desde_formularios(self):
         self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
         entrada = manana(10).strftime("%Y-%m-%dT%H:%M")
-        self.client.post("/admin/citas", {"fechaEntrada": entrada, "idservicio": self.servicio.pk, "idcliente": self.c1.pk, "estado": "PENDIENTE"})
+        self.client.post("/admin/citas", {"fechaEntrada": entrada, "idservicio": self.servicio.pk, "idcliente": self.c1.pk,
+                                          "iddoctor": self.doctor.pk, "estado": "PENDIENTE"})
         cita = Cita.objects.get()
         self.assertEqual(self.client.get(f"/admin/citas/{cita.pk}/editar").status_code, 200)
         self.client.post(f"/admin/citas/{cita.pk}", {"_method": "put", "fechaEntrada": entrada, "idservicio": self.servicio.pk,
-                                                     "idcliente": self.c1.pk, "estado": "CONFIRMADA"})
+                                                     "idcliente": self.c1.pk, "iddoctor": self.doctor.pk, "estado": "CONFIRMADA"})
         self.assertEqual(Cita.objects.get().estado, "CONFIRMADA")
         self.assertEqual(self.client.get(f"/admin/citas/{cita.pk}/pdf")["Content-Type"], "application/pdf")
         self.assertIn("spreadsheetml", self.client.get(f"/admin/citas/{cita.pk}/excel")["Content-Type"])
@@ -462,6 +474,7 @@ class Flujos(Base):
             estado=EstadoCita.ATENDIDA,
             cliente=self.c1,
             servicio=self.servicio,
+            doctor=self.doctor,
         )
 
         respuesta = self.client.post(f"/admin/historial-citas/{cita.pk}", {"_method": "delete"})
@@ -490,7 +503,7 @@ class Flujos(Base):
 
     def test_reportes(self):
         self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
-        citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        citas.agendar(manana(10), self.servicio.pk, self.c1.pk, id_doctor=self.doctor.pk)
         for ruta in ("/admin/citas/reporte/pdf", "/admin/citas/reporte/excel", "/admin/usuarios/reporte/pdf", "/servicios/reporte/excel",
                      "/inventario/reporte/pdf", "/admin/proveedores/reporte/excel", "/admin/historial-citas/reporte/pdf"):
             r = self.client.get(ruta)
@@ -498,7 +511,7 @@ class Flujos(Base):
             self.assertGreater(len(r.content), 500, ruta)
 
     def test_dashboard(self):
-        c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk, id_doctor=self.doctor.pk)
         Cita.objects.filter(pk=c.pk).update(estado="ATENDIDA")
         self.client.force_login(self.emp, backend="accounts.backends.UsuarioBackend")
         r = self.client.get(f"/empleado/dashboard?anio={c.fecha_entrada.year}")
@@ -507,7 +520,7 @@ class Flujos(Base):
 
     def test_reportes_dashboard(self):
         self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
-        cita = citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        cita = citas.agendar(manana(10), self.servicio.pk, self.c1.pk, id_doctor=self.doctor.pk)
         Cita.objects.filter(pk=cita.pk).update(estado=EstadoCita.ATENDIDA)
         ruta = f"/admin/dashboard/reporte/"
         r = self.client.get(f"{ruta}pdf?anio={cita.fecha_entrada.year}")

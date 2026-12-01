@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block title %}Calendario de citas{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/citas-calendario.css' %}?v=1">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/citas-calendario.css' %}?v=2">{% endblock %}
 {% block content %}
 <div class="container py-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
@@ -44,12 +44,13 @@
                         {% if dia.numero %}
                         <a class="citas-mes-dia{% if dia.seleccionado %} seleccionado{% endif %}{% if dia.es_hoy %} hoy{% endif %}"
                             href="?mes={{ mes_clave }}&dia={{ dia.fecha }}"
-                            aria-label="Ver citas del día {{ dia.numero }}: {{ dia.horas_libres }} horas libres y {{ dia.horas_ocupadas }} ocupadas"
+                            aria-label="Ver citas del día {{ dia.numero }}: {{ dia.horas_libres }} horarios de inicio libres y {{ dia.horas_ocupadas }} horas ocupadas{% if dia.cerrado %}, cerrado{% endif %}"
                             {% if dia.seleccionado %}aria-current="date"{% endif %}>
                             <span class="citas-mes-numero">{{ dia.numero }}{% if dia.es_hoy %}<span class="visually-hidden">, hoy</span>{% endif %}</span>
                             <span class="citas-mes-conteos">
                                 <span>{{ dia.horas_libres }} libres</span>
                                 <span>{{ dia.horas_ocupadas }} ocup.</span>
+                                {% if dia.cerrado %}<span>Cerrado</span>{% endif %}
                             </span>
                         </a>
                         {% else %}
@@ -58,7 +59,7 @@
                     {% endfor %}
                 {% endfor %}
             </div>
-            <p class="small text-muted mt-3 mb-0">Selecciona un día para consultar sus horarios. Cada bloque disponible dura una hora.</p>
+            <p class="small text-muted mt-3 mb-0">Horario de atención: lunes a viernes, 8:00 a. m. a 7:00 p. m.; sábados, 9:00 a. m. a 3:00 p. m.; domingos cerrado. Cada cita dura una hora.</p>
         </div>
     </section>
 
@@ -75,7 +76,7 @@
         <div class="col-lg-6">
             <section class="card shadow-sm border-0 h-100">
                 <h4 class="citas-agenda-titulo libres">
-                    <span><i class="fa-regular fa-clock me-2"></i>Horas Libres</span>
+                    <span><i class="fa-regular fa-clock me-2"></i>Horarios de inicio libres</span>
                     <span class="badge rounded-pill">{{ citas_libres|length }}</span>
                 </h4>
                 <div class="card-body">
@@ -107,7 +108,9 @@
                         </div>
                         {% endif %}
                     </div>
-                    {% if not citas_libres and dia_pasado %}
+                    {% if dia_cerrado %}
+                    <p class="text-muted mb-0">No hay disponibilidad los domingos. La clínica permanece cerrada.</p>
+                    {% elif not citas_libres and dia_pasado %}
                     <p class="text-muted mb-0">No se muestran horarios libres para fechas pasadas.</p>
                     {% elif not citas_libres %}
                     <p class="text-muted mb-0">No hay horarios libres para este día.</p>

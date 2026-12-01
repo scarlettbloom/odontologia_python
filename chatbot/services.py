@@ -173,7 +173,9 @@ def _guia_chatbot(usuario) -> str:
         f"{extra}"
         "También puedes escribir con tus palabras, por ejemplo: "
         "«agéndame una limpieza mañana a las 10 AM».\n\n"
-        "Horario de citas: 6:00 AM – 8:00 PM. Cada cita dura 1 hora."
+        f"Horario de citas: lunes a viernes {settings.HORARIO_APERTURA}–{settings.HORARIO_CIERRE}, "
+        f"sábados {settings.HORARIO_APERTURA_SABADO}–{settings.HORARIO_CIERRE_SABADO}, domingos cerrado. "
+        "Cada cita dura 1 hora."
     )
 
 
@@ -246,7 +248,8 @@ def herramienta_contacto() -> str:
         f"• Teléfono / WhatsApp: {c['telefono']}\n"
         f"• Correo: {c['email']}\n"
         f"• Dirección: {c['direccion']}\n"
-        f"• Horario de atención: {settings.HORARIO_APERTURA} – {settings.HORARIO_CIERRE} "
+        f"• Horario de atención: lunes a viernes {settings.HORARIO_APERTURA}–{settings.HORARIO_CIERRE}, "
+        f"sábados {settings.HORARIO_APERTURA_SABADO}–{settings.HORARIO_CIERRE_SABADO}, domingos cerrado "
         "(cada cita dura 1 hora)"
     )
 
@@ -1054,7 +1057,8 @@ def _llamar_llm(usuario, conv: Conversacion, texto: str, historial_msgs: list) -
         f"Rutas útiles: {json.dumps(rutas, ensure_ascii=False)}. "
         f"Servicios: {json.dumps(catalogo, ensure_ascii=False)}. "
         f"Contacto: {json.dumps(settings.CONTACTO, ensure_ascii=False)}. "
-        f"Horario: {settings.HORARIO_APERTURA}-{settings.HORARIO_CIERRE}. "
+        f"Horario: lunes-viernes {settings.HORARIO_APERTURA}-{settings.HORARIO_CIERRE}, "
+        f"sábados {settings.HORARIO_APERTURA_SABADO}-{settings.HORARIO_CIERRE_SABADO}, domingos cerrado. "
         "Responde en español, breve y claro. "
         "Si el usuario quiere agendar, responde SOLO un JSON: "
         '{"accion":"agendar","servicio_id":N,"fecha_iso":"YYYY-MM-DDTHH:MM"} '

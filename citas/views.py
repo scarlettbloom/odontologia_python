@@ -3,7 +3,6 @@ import calendar
 from functools import wraps
 from datetime import datetime, time, timedelta
 
-from django.conf import settings
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -105,15 +104,28 @@ def citas_calendario(request, panel):
     for cita in citas_mes:
         citas_por_dia.setdefault(cita.fecha_entrada.date(), []).append(cita)
 
-    apertura = time.fromisoformat(settings.HORARIO_APERTURA)
-    cierre = time.fromisoformat(settings.HORARIO_CIERRE)
-
     def disponibilidad_del_dia(fecha):
         horarios = []
         horas_ocupadas = 0
+        horario = services.horario_dia(fecha)
+        if horario is None:
+            return horarios, horas_ocupadas
+        apertura, cierre = horario
         inicio = datetime.combine(fecha, apertura)
         fin_dia = datetime.combine(fecha, cierre)
         citas_dia = citas_por_dia.get(fecha, [])
+
+        bloque_ocupado = inicio
+        while bloque_ocupado + timedelta(hours=1) <= fin_dia:
+            fin_bloque = bloque_ocupado + timedelta(hours=1)
+            if any(
+                cita.fecha_entrada < fin_bloque and cita.fecha_salida > bloque_ocupado
+                for cita in citas_dia
+                if cita.fecha_entrada and cita.fecha_salida
+            ):
+                horas_ocupadas += 1
+            bloque_ocupado = fin_bloque
+
         while inicio + timedelta(hours=1) <= fin_dia:
             fin = inicio + timedelta(hours=1)
             ocupado = any(
@@ -121,9 +133,7 @@ def citas_calendario(request, panel):
                 for cita in citas_dia
                 if cita.fecha_entrada and cita.fecha_salida
             )
-            if ocupado:
-                horas_ocupadas += 1
-            elif inicio >= ahora:
+            if not ocupado and inicio >= ahora:
                 horarios.append({
                     "inicio": inicio.strftime("%I:%M %p").lstrip("0"),
                     "fin": fin.strftime("%I:%M %p").lstrip("0"),
@@ -148,6 +158,7 @@ def citas_calendario(request, panel):
                 "fecha": fecha.isoformat(),
                 "seleccionado": fecha == dia_seleccionado,
                 "es_hoy": fecha == hoy,
+                "cerrado": services.horario_dia(fecha) is None,
                 "horas_libres": len(horarios_libres),
                 "horas_ocupadas": horas_ocupadas,
             })
@@ -174,6 +185,7 @@ def citas_calendario(request, panel):
             f"{dia_seleccionado.day} de {MESES_ES[dia_seleccionado.month - 1]}"
         ),
         "dia_pasado": dia_seleccionado < hoy,
+        "dia_cerrado": services.horario_dia(dia_seleccionado) is None,
         "citas_libres": horarios_libres,
         "citas_libres_manana": [horario for horario in horarios_libres if horario["periodo"] == "manana"],
         "citas_libres_tarde": [horario for horario in horarios_libres if horario["periodo"] == "tarde"],

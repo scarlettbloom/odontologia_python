@@ -171,8 +171,10 @@ DEFAULT_FROM_EMAIL = MAIL_USERNAME
 EMAIL_BACKEND = env("EMAIL_BACKEND", "core.email_backends.GmailAPIEmailBackend")
 
 # ── Reglas de negocio (app.horario.* y app.contacto.*) ──────────────
-HORARIO_APERTURA = "06:00"
-HORARIO_CIERRE = "20:00"
+HORARIO_APERTURA = "08:00"
+HORARIO_CIERRE = "19:00"
+HORARIO_APERTURA_SABADO = "09:00"
+HORARIO_CIERRE_SABADO = "15:00"
 CONTACTO = {
     "telefono": "3185377946",
     "email": "wilsonmontenegroodontologia@gmail.com",
