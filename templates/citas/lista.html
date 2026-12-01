@@ -158,7 +158,9 @@
                         </option>{% endfor %}</select></div>
                 <div class="mb-3"><label class="form-label">Doctor</label><select name="iddoctor" class="form-select" required>{% for d in doctores %}<option value="{{ d.pk }}">{{ d.nombre_completo }}{% if d.especialidad %} · {{ d.especialidad }}{% endif %}</option>{% endfor %}</select></div>
                 <div class="mb-3"><label class="form-label">Fecha y hora de entrada</label><input type="datetime-local"
-                        name="fechaEntrada" class="form-control" required></div>
+                        name="fechaEntrada" class="form-control" required>
+                    <div class="form-text">Selecciona una hora en punto (por ejemplo, 10:00). Cada cita dura una hora.</div>
+                </div>
                 <div class="mb-3"><label class="form-label">Estado</label><select name="estado" class="form-select"
                         required>{% for v, l in estados %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
                 </div>
@@ -208,6 +210,7 @@
                     <label class="form-label">Fecha y hora de entrada</label>
                     <input type="datetime-local" name="fechaEntrada"
                         value="{{ cita_editar.fecha_entrada|date:'Y-m-d\TH:i' }}" class="form-control" required>
+                    <div class="form-text">Selecciona una hora en punto (por ejemplo, 10:00). Cada cita dura una hora.</div>
                 </div>
 
                 <div class="mb-3">

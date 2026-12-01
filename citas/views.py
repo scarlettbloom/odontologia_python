@@ -18,7 +18,7 @@ from servicios.models import Servicio
 from . import services
 from .models import Cita, EstadoCita, Doctor
 
-PANELES = {"admin": Rol.ADMINISTRADOR, "empleado": Rol.EMPLEADO}
+PANELES = {"admin": Rol.ADMINISTRADOR, "empleado": Rol.EMPLEADO, "cliente": Rol.CLIENTE}
 MESES_ES = (
     "enero", "febrero", "marzo", "abril", "mayo", "junio",
     "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
@@ -108,8 +108,9 @@ def citas_calendario(request, panel):
     apertura = time.fromisoformat(settings.HORARIO_APERTURA)
     cierre = time.fromisoformat(settings.HORARIO_CIERRE)
 
-    def horarios_libres(fecha):
+    def disponibilidad_del_dia(fecha):
         horarios = []
+        horas_ocupadas = 0
         inicio = datetime.combine(fecha, apertura)
         fin_dia = datetime.combine(fecha, cierre)
         citas_dia = citas_por_dia.get(fecha, [])
@@ -120,15 +121,19 @@ def citas_calendario(request, panel):
                 for cita in citas_dia
                 if cita.fecha_entrada and cita.fecha_salida
             )
-            if inicio >= ahora and not ocupado:
+            if ocupado:
+                horas_ocupadas += 1
+            elif inicio >= ahora:
                 horarios.append({
                     "inicio": inicio.strftime("%I:%M %p").lstrip("0"),
                     "fin": fin.strftime("%I:%M %p").lstrip("0"),
+                    "periodo": "manana" if inicio.hour < 12 else "tarde",
                 })
             inicio = fin
-        return horarios
+        return horarios, horas_ocupadas
 
     semanas = []
+    disponibilidad_mes = {}
     for semana in calendar.Calendar(firstweekday=0).monthdayscalendar(primer_dia.year, primer_dia.month):
         dias = []
         for numero in semana:
@@ -136,16 +141,23 @@ def citas_calendario(request, panel):
                 dias.append({"numero": None})
                 continue
             fecha = primer_dia.replace(day=numero)
+            horarios_libres, horas_ocupadas = disponibilidad_del_dia(fecha)
+            disponibilidad_mes[fecha] = (horarios_libres, horas_ocupadas)
             dias.append({
                 "numero": numero,
                 "fecha": fecha.isoformat(),
                 "seleccionado": fecha == dia_seleccionado,
                 "es_hoy": fecha == hoy,
-                "horas_libres": len(horarios_libres(fecha)),
-                "citas_ocupadas": len(citas_por_dia.get(fecha, [])),
+                "horas_libres": len(horarios_libres),
+                "horas_ocupadas": horas_ocupadas,
             })
         semanas.append(dias)
 
+    if dia_seleccionado in disponibilidad_mes:
+        horarios_libres, horas_ocupadas = disponibilidad_mes[dia_seleccionado]
+    else:
+        horarios_libres, horas_ocupadas = disponibilidad_del_dia(dia_seleccionado)
+    citas_ocupadas = citas_por_dia.get(dia_seleccionado, [])
     mes_anterior = (primer_dia - timedelta(days=1)).replace(day=1)
     return render(request, "citas/calendario.html", {
         "panel": panel,
@@ -162,8 +174,13 @@ def citas_calendario(request, panel):
             f"{dia_seleccionado.day} de {MESES_ES[dia_seleccionado.month - 1]}"
         ),
         "dia_pasado": dia_seleccionado < hoy,
-        "citas_libres": horarios_libres(dia_seleccionado),
-        "citas_ocupadas": citas_por_dia.get(dia_seleccionado, []),
+        "citas_libres": horarios_libres,
+        "citas_libres_manana": [horario for horario in horarios_libres if horario["periodo"] == "manana"],
+        "citas_libres_tarde": [horario for horario in horarios_libres if horario["periodo"] == "tarde"],
+        "citas_ocupadas": citas_ocupadas,
+        "citas_ocupadas_manana": [cita for cita in citas_ocupadas if cita.fecha_entrada.hour < 12],
+        "citas_ocupadas_tarde": [cita for cita in citas_ocupadas if cita.fecha_entrada.hour >= 12],
+        "horas_ocupadas": horas_ocupadas,
     })
 
 
@@ -251,6 +268,12 @@ def historial_detalle(request, panel, id_cita):
         flash_ok(request, "Cita eliminada correctamente.")
     return redirect(f"/{panel}/historial-citas")
 
+@por_panel
+def historial_detalle(request, panel, id_cita):
+    if request.method == "DELETE":
+        services.eliminar(id_cita)
+        flash_ok(request, "Cita eliminada correctamente.")
+    return redirect(f"/{panel}/historial-citas")
 
 @por_panel
 def historial_reporte(request, panel, formato):

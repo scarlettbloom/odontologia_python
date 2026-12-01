@@ -12,7 +12,7 @@ from openpyxl import load_workbook
 from accounts import services as usuarios
 from accounts.models import Cliente, Rol, Usuario
 from citas import services as citas
-from citas.models import Cita, EstadoCita
+from citas.models import Cita, Doctor, EstadoCita
 from core.exceptions import BusinessError
 from inventario import services as inv
 from inventario.models import Inventario
@@ -52,13 +52,36 @@ class ReglasCitas(Base):
             citas.agendar(manana(20), self.servicio.pk, self.c1.pk)
         citas.agendar(manana(19), self.servicio.pk, self.c1.pk)  # 19:00-20:00 es válido
 
+    def test_regla_agenda_rechaza_inicio_fuera_de_hora_exacta(self):
+        entrada = manana(10).replace(minute=30)
+
+        with self.assertRaisesMessage(BusinessError, "hora exacta"):
+            citas.validar_reglas_agenda(entrada, entrada + timedelta(hours=1))
+
     def test_solapamiento_informa_disponibilidad(self):
-        citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
+        doctor = Doctor.objects.create(
+            nombre="Ana",
+            apellido="Doctora",
+            email="doctora@example.com",
+        )
+        entrada = manana(10)
+        Cita.objects.create(
+            fecha_entrada=entrada,
+            fecha_salida=entrada + timedelta(hours=1),
+            estado=EstadoCita.PENDIENTE,
+            cliente=self.c1,
+            servicio=self.servicio,
+            doctor=doctor,
+        )
         with self.assertRaises(BusinessError) as ctx:
-            citas.agendar(manana(10).replace(minute=30), self.servicio.pk, self.c2.pk)
+            citas.validar_reglas_agenda(entrada, entrada + timedelta(hours=1), id_doctor=doctor.pk)
         self.assertIn("Disponible desde", str(ctx.exception))
         self.assertIn("11:00", str(ctx.exception))
-        citas.agendar(manana(11), self.servicio.pk, self.c2.pk)  # contigua: permitida
+        citas.validar_reglas_agenda(
+            entrada + timedelta(hours=1),
+            entrada + timedelta(hours=2),
+            id_doctor=doctor.pk,
+        )
 
     def test_editar_no_choca_consigo_misma(self):
         c = citas.agendar(manana(10), self.servicio.pk, self.c1.pk)
@@ -124,7 +147,33 @@ class ReglasCitas(Base):
 
     def test_calendario_muestra_bloques_libres_y_citas_ocupadas(self):
         entrada = manana(10)
-        citas.agendar(entrada, self.servicio.pk, self.c1.pk)
+        doctor = Doctor.objects.create(
+            nombre="Ana",
+            apellido="Doctora",
+            email="doctora@example.com",
+        )
+        otro_doctor = Doctor.objects.create(
+            nombre="Luis",
+            apellido="Odontólogo",
+            email="odontologo@example.com",
+        )
+        for cliente, doctor_cita in ((self.c1, doctor), (self.c2, otro_doctor)):
+            Cita.objects.create(
+                fecha_entrada=entrada,
+                fecha_salida=entrada + timedelta(hours=1),
+                estado=EstadoCita.PENDIENTE,
+                cliente=cliente,
+                servicio=self.servicio,
+                doctor=doctor_cita,
+            )
+        Cita.objects.create(
+            fecha_entrada=entrada.replace(hour=13),
+            fecha_salida=entrada.replace(hour=14),
+            estado=EstadoCita.PENDIENTE,
+            cliente=self.c1,
+            servicio=self.servicio,
+            doctor=doctor,
+        )
         self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
 
         respuesta = self.client.get(
@@ -132,10 +181,39 @@ class ReglasCitas(Base):
         )
 
         self.assertEqual(respuesta.status_code, 200)
-        self.assertEqual(len(respuesta.context["citas_libres"]), 13)
-        self.assertEqual(len(respuesta.context["citas_ocupadas"]), 1)
+        self.assertEqual(len(respuesta.context["citas_libres"]), 12)
+        self.assertEqual(len(respuesta.context["citas_libres_manana"]), 5)
+        self.assertEqual(len(respuesta.context["citas_libres_tarde"]), 7)
+        self.assertEqual(respuesta.context["horas_ocupadas"], 2)
+        self.assertEqual(len(respuesta.context["citas_ocupadas"]), 3)
+        self.assertEqual(len(respuesta.context["citas_ocupadas_manana"]), 2)
+        self.assertEqual(len(respuesta.context["citas_ocupadas_tarde"]), 1)
         self.assertContains(respuesta, "Horas Libres")
         self.assertContains(respuesta, "Horas Ocupadas")
+        self.assertContains(respuesta, "Mañana")
+        self.assertContains(respuesta, "Tarde")
+
+        dia_pasado = timezone.now().date() - timedelta(days=1)
+        respuesta_sin_horarios = self.client.get(
+            f"/admin/citas/calendario?mes={dia_pasado:%Y-%m}&dia={dia_pasado:%Y-%m-%d}"
+        )
+        self.assertNotContains(respuesta_sin_horarios, "Mañana")
+        self.assertNotContains(respuesta_sin_horarios, "Tarde")
+
+        self.client.force_login(self.u1, backend="accounts.backends.UsuarioBackend")
+        respuesta_cliente = self.client.get(
+            f"/cliente/citas/calendario?mes={entrada:%Y-%m}&dia={entrada:%Y-%m-%d}"
+        )
+
+        self.assertEqual(respuesta_cliente.status_code, 200)
+        self.assertContains(respuesta_cliente, "Consulta horarios disponibles")
+        self.assertContains(respuesta_cliente, "¿Ya te programaste?")
+        self.assertContains(respuesta_cliente, "¡¡Agenda ya!!")
+        self.assertContains(respuesta_cliente, 'href="/cliente/citas"')
+        self.assertNotContains(respuesta_cliente, self.u2.name)
+        contenido_cliente = respuesta_cliente.content.decode()
+        self.assertLess(contenido_cliente.index("¿Ya te programaste?"), contenido_cliente.index("Horas Ocupadas"))
+        self.assertContains(self.client.get("/cliente/citas"), 'href="/cliente/citas/calendario"')
 
     def test_restaurar_cancelada_con_cita_agendada_muestra_aviso(self):
         entrada = manana(14)
@@ -261,6 +339,31 @@ class ReglasUsuarios(Base):
 
 
 class Seguridad(Base):
+    def test_historial_citas_admin_renderiza_sus_filtros(self):
+        self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
+
+        respuesta = self.client.get("/admin/historial-citas")
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Historial de Citas")
+
+    def test_cliente_citas_renderiza_correctamente_sus_filtros(self):
+        self.client.force_login(self.u1, backend="accounts.backends.UsuarioBackend")
+
+        respuesta = self.client.get("/cliente/citas")
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, "Mis Citas")
+
+    def test_formulario_admin_permite_moverse_en_el_selector_de_fecha_y_hora(self):
+        self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
+
+        respuesta = self.client.get("/admin/citas")
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotContains(respuesta, 'step="3600"')
+        self.assertContains(respuesta, "Selecciona una hora en punto")
+
     def test_login_con_hash_bcrypt_de_spring(self):
         hash_spring = bcrypt.hashpw(b"Demo123*", bcrypt.gensalt(10, prefix=b"2a")).decode()
         Usuario.objects.filter(pk=self.u1.pk).update(password=hash_spring)

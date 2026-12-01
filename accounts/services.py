@@ -4,6 +4,7 @@ from datetime import datetime, time
 
 from django.db import transaction
 from django.db.models import Q
+from allauth.account.models import EmailAddress
 
 from citas.models import Cita
 from core.exceptions import BusinessError
@@ -32,6 +33,14 @@ def _validar_telefono(telefono):
     return telefono
 
 
+def _registrar_correo_allauth(usuario):
+    EmailAddress.objects.get_or_create(
+        user=usuario,
+        email=usuario.email.lower(),
+        defaults={"primary": True, "verified": False},
+    )
+
+
 @transaction.atomic
 def registrar_cliente(nombre, apellido, email, telefono, password):
     if Usuario.objects.filter(email__iexact=email).exists():
@@ -41,6 +50,7 @@ def registrar_cliente(nombre, apellido, email, telefono, password):
     )
     usuario.set_password(password)
     usuario.save()
+    _registrar_correo_allauth(usuario)
     Cliente.objects.create(usuario=usuario)
     transaction.on_commit(lambda: _bienvenida(usuario))
     return usuario
@@ -80,6 +90,7 @@ def crear(nombre, email, telefono, rol, password):
     usuario = Usuario(name=nombre, email=email, telefono=telefono, rol=rol)
     usuario.set_password(password)
     usuario.save()
+    _registrar_correo_allauth(usuario)
     if rol == Rol.CLIENTE:
         Cliente.objects.create(usuario=usuario)
     transaction.on_commit(lambda: _bienvenida_usuario_creado(usuario, password))

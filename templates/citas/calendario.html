@@ -8,7 +8,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
             <h2 class="mb-1"><i class="fa-solid fa-calendar-days text-primary"></i> Calendario de citas</h2>
-            <p class="text-muted mb-0">Consulta horarios disponibles y citas ocupadas por día.</p>
+            <p class="text-muted mb-0">{% if panel == "cliente" %}Consulta horarios disponibles{% else %}Consulta horarios disponibles y citas ocupadas por día.{% endif %}</p>
         </div>
         <a href="{{ base_url }}" class="btn btn-outline-secondary">
             <i class="fa-solid fa-arrow-left"></i> Volver a citas
@@ -44,12 +44,12 @@
                         {% if dia.numero %}
                         <a class="citas-mes-dia{% if dia.seleccionado %} seleccionado{% endif %}{% if dia.es_hoy %} hoy{% endif %}"
                             href="?mes={{ mes_clave }}&dia={{ dia.fecha }}"
-                            aria-label="Ver citas del día {{ dia.numero }}: {{ dia.horas_libres }} libres y {{ dia.citas_ocupadas }} ocupadas"
+                            aria-label="Ver citas del día {{ dia.numero }}: {{ dia.horas_libres }} horas libres y {{ dia.horas_ocupadas }} ocupadas"
                             {% if dia.seleccionado %}aria-current="date"{% endif %}>
                             <span class="citas-mes-numero">{{ dia.numero }}{% if dia.es_hoy %}<span class="visually-hidden">, hoy</span>{% endif %}</span>
                             <span class="citas-mes-conteos">
                                 <span>{{ dia.horas_libres }} libres</span>
-                                <span>{{ dia.citas_ocupadas }} ocup.</span>
+                                <span>{{ dia.horas_ocupadas }} ocup.</span>
                             </span>
                         </a>
                         {% else %}
@@ -62,7 +62,15 @@
         </div>
     </section>
 
-    <h3 class="h5 mb-3">{{ dia_seleccionado_nombre }}</h3>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h3 class="h5 mb-0">{{ dia_seleccionado_nombre }}</h3>
+        {% if panel == "cliente" %}
+        <div class="d-flex align-items-center gap-2">
+            <p class="mb-0">¿Ya te programaste?</p>
+            <a href="{{ base_url }}" class="btn btn-primary text-nowrap">¡¡Agenda ya!!</a>
+        </div>
+        {% endif %}
+    </div>
     <div class="row g-3">
         <div class="col-lg-6">
             <section class="card shadow-sm border-0 h-100">
@@ -71,18 +79,37 @@
                     <span class="badge rounded-pill">{{ citas_libres|length }}</span>
                 </h4>
                 <div class="card-body">
-                    {% if citas_libres %}
-                    <div class="citas-horarios-grid">
-                        {% for horario in citas_libres %}
-                        <div class="citas-horario-libre">
-                            <i class="fa-regular fa-clock me-2" aria-hidden="true"></i>
-                            {{ horario.inicio }} - {{ horario.fin }}
+                    <div class="citas-periodos-grid{% if not citas_libres_manana or not citas_libres_tarde %} una-columna{% endif %}">
+                        {% if citas_libres_manana %}
+                        <div>
+                            <h5 class="h6 mb-2">Mañana</h5>
+                            <div class="citas-horarios-periodo">
+                                {% for horario in citas_libres_manana %}
+                                <div class="citas-horario-libre">
+                                    <i class="fa-regular fa-clock me-2" aria-hidden="true"></i>
+                                    {{ horario.inicio }} - {{ horario.fin }}
+                                </div>
+                                {% endfor %}
+                            </div>
                         </div>
-                        {% endfor %}
+                        {% endif %}
+                        {% if citas_libres_tarde %}
+                        <div>
+                            <h5 class="h6 mb-2{% if citas_libres_manana %} mt-2{% endif %}">Tarde</h5>
+                            <div class="citas-horarios-periodo">
+                                {% for horario in citas_libres_tarde %}
+                                <div class="citas-horario-libre">
+                                    <i class="fa-regular fa-clock me-2" aria-hidden="true"></i>
+                                    {{ horario.inicio }} - {{ horario.fin }}
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
                     </div>
-                    {% elif dia_pasado %}
+                    {% if not citas_libres and dia_pasado %}
                     <p class="text-muted mb-0">No se muestran horarios libres para fechas pasadas.</p>
-                    {% else %}
+                    {% elif not citas_libres %}
                     <p class="text-muted mb-0">No hay horarios libres para este día.</p>
                     {% endif %}
                 </div>
@@ -92,24 +119,58 @@
             <section class="card shadow-sm border-0 h-100">
                 <h4 class="citas-agenda-titulo ocupadas">
                     <span><i class="fa-solid fa-calendar-check me-2"></i>Horas Ocupadas</span>
-                    <span class="badge rounded-pill">{{ citas_ocupadas|length }}</span>
+                    <span class="badge rounded-pill">{{ horas_ocupadas }}</span>
                 </h4>
                 <div class="card-body">
                     {% if citas_ocupadas %}
-                    <ul class="list-group list-group-flush">
-                        {% for cita in citas_ocupadas %}
-                        <li class="list-group-item px-0">
-                            <div class="d-flex justify-content-between align-items-start gap-2">
-                                <strong>{{ cita.fecha_entrada|date:"g:i A" }} - {{ cita.fecha_salida|date:"g:i A" }}</strong>
-                                <span class="badge badge-estado-{{ cita.estado|lower }}">{{ cita.get_estado_display }}</span>
-                            </div>
-                            <div class="small text-muted">
-                                {{ cita.cliente.usuario.name|default:"Cliente" }}
-                                {% if cita.servicio %}&middot; {{ cita.servicio.nombre }}{% endif %}
-                            </div>
-                        </li>
-                        {% endfor %}
-                    </ul>
+                    <div class="citas-periodos-grid{% if not citas_ocupadas_manana or not citas_ocupadas_tarde %} una-columna{% endif %}">
+                        {% if citas_ocupadas_manana %}
+                        <div>
+                            <h5 class="h6 mb-2">Mañana</h5>
+                            <ul class="list-group list-group-flush">
+                                {% for cita in citas_ocupadas_manana %}
+                                <li class="list-group-item px-0">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <strong>{{ cita.fecha_entrada|date:"g:i A" }} - {{ cita.fecha_salida|date:"g:i A" }}</strong>
+                                        {% if panel != "cliente" %}
+                                        <span class="badge badge-estado-{{ cita.estado|lower }}">{{ cita.get_estado_display }}</span>
+                                        {% endif %}
+                                    </div>
+                                    {% if panel != "cliente" %}
+                                    <div class="small text-muted">
+                                        {{ cita.cliente.usuario.name|default:"Cliente" }}
+                                        {% if cita.servicio %}&middot; {{ cita.servicio.nombre }}{% endif %}
+                                    </div>
+                                    {% endif %}
+                                </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        {% endif %}
+                        {% if citas_ocupadas_tarde %}
+                        <div>
+                            <h5 class="h6 mb-2{% if citas_ocupadas_manana %} mt-2{% endif %}">Tarde</h5>
+                            <ul class="list-group list-group-flush">
+                                {% for cita in citas_ocupadas_tarde %}
+                                <li class="list-group-item px-0">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <strong>{{ cita.fecha_entrada|date:"g:i A" }} - {{ cita.fecha_salida|date:"g:i A" }}</strong>
+                                        {% if panel != "cliente" %}
+                                        <span class="badge badge-estado-{{ cita.estado|lower }}">{{ cita.get_estado_display }}</span>
+                                        {% endif %}
+                                    </div>
+                                    {% if panel != "cliente" %}
+                                    <div class="small text-muted">
+                                        {{ cita.cliente.usuario.name|default:"Cliente" }}
+                                        {% if cita.servicio %}&middot; {{ cita.servicio.nombre }}{% endif %}
+                                    </div>
+                                    {% endif %}
+                                </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        {% endif %}
+                    </div>
                     {% else %}
                     <p class="text-muted mb-0">No hay citas ocupadas este día.</p>
                     {% endif %}

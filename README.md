@@ -22,6 +22,9 @@ CREATE DATABASE drwilson_montenegro CHARACTER SET utf8mb4 COLLATE utf8mb4_unicod
 ```
 Usa `.env.example` como plantilla para las variables de conexión MySQL (`DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`) y las demás opciones (`JWT_SECRET`, `GOOGLE_CLIENT_ID/SECRET`, `MAIL_USERNAME/PASSWORD`). MySQL es el motor predeterminado; SQLite solo se activa explícitamente con `DB_ENGINE=sqlite`.
 `python manage.py migrate` crea las tablas de Django en MySQL. No copia automáticamente los registros de una base SQLite previa.
+En MySQL, la migración `accounts.0003_emailaddress_mysql_constraints` aplica índices únicos con columnas generadas para conservar las reglas de correos principales y verificados de django-allauth. Si encuentra registros duplicados que infrinjan esas reglas, se detendrá antes de modificar la tabla; corrige esos datos y vuelve a ejecutar `migrate`.
+El chequeo de Django puede seguir mostrando `models.W036`: describe sus restricciones condicionales nativas, no detecta los índices equivalentes añadidos por esta migración. El aviso se mantiene visible para no ocultar futuras restricciones condicionales.
+Las altas desde `/register`, `/api/auth/registro` y el formulario de `/admin/usuarios` también crean un correo principal no verificado en `account_emailaddress`; el teléfono se guarda en `users.telefono`.
 Primer administrador sin carga masiva: `python manage.py createsuperuser` (se crea con rol administrador).
 
 ## Equivalencias

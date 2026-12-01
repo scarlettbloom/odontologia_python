@@ -31,21 +31,20 @@
         <ul class="navbar-nav me-auto">
           {% if user.is_authenticated %}
           {% if user.rol == "administrador" %}
-          <li class="nav-item"><a class="nav-link" href="/admin/citas">Citas</a></li>
-          <li class="nav-item"><a class="nav-link" href="/admin/doctores">Doctores</a></li>
-          <li class="nav-item"><a class="nav-link" href="/admin/historial-citas">Historial de Citas</a></li>
-          <li class="nav-item"><a class="nav-link" href="/admin/dashboard">Panel de Estadísticas</a></li>
-          <li class="nav-item"><a class="nav-link" href="/servicios">Servicios</a></li>
-          <li class="nav-item"><a class="nav-link" href="/inventario">Inventario</a></li>
-          <li class="nav-item"><a class="nav-link" href="/admin/proveedores">Proveedores</a></li>
-          <li class="nav-item"><a class="nav-link" href="/admin/usuarios">Usuarios</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/admin/citas' %} active{% endif %}" href="/admin/citas"{% if request.path == '/admin/citas' %} aria-current="page"{% endif %}>Citas</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/admin/historial-citas' %} active{% endif %}" href="/admin/historial-citas"{% if request.path == '/admin/historial-citas' %} aria-current="page"{% endif %}>Historial de Citas</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/admin/doctores' %} active{% endif %}" href="/admin/doctores"{% if request.path == '/admin/doctores' %} aria-current="page"{% endif %}>Doctores</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/admin/dashboard' %} active{% endif %}" href="/admin/dashboard"{% if request.path == '/admin/dashboard' %} aria-current="page"{% endif %}>Panel de Estadísticas</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/servicios' %} active{% endif %}" href="/servicios"{% if request.path == '/servicios' %} aria-current="page"{% endif %}>Servicios</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/inventario' %} active{% endif %}" href="/inventario"{% if request.path == '/inventario' %} aria-current="page"{% endif %}>Inventario</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/admin/proveedores' %} active{% endif %}" href="/admin/proveedores"{% if request.path == '/admin/proveedores' %} aria-current="page"{% endif %}>Proveedores</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/admin/usuarios' %} active{% endif %}" href="/admin/usuarios"{% if request.path == '/admin/usuarios' %} aria-current="page"{% endif %}>Usuarios</a></li>
           {% elif user.rol == "empleado" %}
-          <li class="nav-item"><a class="nav-link" href="/empleado/citas">Citas</a></li>
-          <li class="nav-item"><a class="nav-link" href="/empleado/doctores">Doctores</a></li>
-          <li class="nav-item"><a class="nav-link" href="/empleado/historial-citas">Historial de Citas</a></li>
-          <li class="nav-item"><a class="nav-link" href="/empleado/dashboard">Panel de Estadísticas</a></li>
-          <li class="nav-item"><a class="nav-link" href="/servicios">Servicios</a></li>
-          <li class="nav-item"><a class="nav-link" href="/inventario">Inventario</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/empleado/citas' %} active{% endif %}" href="/empleado/citas"{% if request.path == '/empleado/citas' %} aria-current="page"{% endif %}>Citas</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/empleado/historial-citas' %} active{% endif %}" href="/empleado/historial-citas"{% if request.path == '/empleado/historial-citas' %} aria-current="page"{% endif %}>Historial de Citas</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/empleado/dashboard' %} active{% endif %}" href="/empleado/dashboard"{% if request.path == '/empleado/dashboard' %} aria-current="page"{% endif %}>Panel de Estadísticas</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/servicios' %} active{% endif %}" href="/servicios"{% if request.path == '/servicios' %} aria-current="page"{% endif %}>Servicios</a></li>
+          <li class="nav-item"><a class="nav-link{% if request.path == '/inventario' %} active{% endif %}" href="/inventario"{% if request.path == '/inventario' %} aria-current="page"{% endif %}>Inventario</a></li>
           {% else %}
           <li class="nav-item"><a class="nav-link{% if request.path == '/cliente/citas' or '/cliente/citas/' in request.path %} active{% endif %}" href="/cliente/citas"{% if request.path == '/cliente/citas' or '/cliente/citas/' in request.path %} aria-current="page"{% endif %}>Mis Citas</a></li>
           <li class="nav-item"><a class="nav-link{% if request.path == '/cliente/historial-citas' or '/cliente/historial-citas/' in request.path %} active{% endif %}" href="/cliente/historial-citas"{% if request.path == '/cliente/historial-citas' or '/cliente/historial-citas/' in request.path %} aria-current="page"{% endif %}>Historial de Citas</a></li>
@@ -60,16 +59,20 @@
           {% endif %}
         </ul>
         <ul class="navbar-nav align-items-lg-center">
-          <li class="nav-item me-lg-2"><button type="button" class="theme-toggle" data-theme-toggle aria-label="Activar modo oscuro" aria-pressed="false"><i class="fa-solid fa-moon" aria-hidden="true"></i></button></li>
+          <li class="nav-item me-lg-2"><button type="button" class="theme-toggle" data-theme-toggle
+              aria-label="Activar modo oscuro" aria-pressed="false"><i class="fa-solid fa-moon"
+                aria-hidden="true"></i></button></li>
           {% if user.is_authenticated %}
           <li class="nav-item dropdown"><a class="nav-link dropdown-toggle" href="#" role="button"
               data-bs-toggle="dropdown"><i class="fa-solid fa-circle-user"></i> {{ user.name }}</a>
             <ul class="dropdown-menu dropdown-menu-end">
-                {% if user.rol == "administrador" or user.rol == "empleado" or user.rol == "cliente" %}
-                <li><a class="dropdown-item" href="/perfil">Editar perfil</a></li>
-                <li><hr class="dropdown-divider"></li>
-                {% endif %}
-                <li>
+              {% if user.rol == "administrador" or user.rol == "empleado" or user.rol == "cliente" %}
+              <li><a class="dropdown-item" href="/perfil">Editar perfil</a></li>
+              <li>
+                <hr class="dropdown-divider">
+              </li>
+              {% endif %}
+              <li>
                 <form action="/logout" method="post">{% csrf_token %}<button type="submit" class="dropdown-item">Cerrar
                     sesión</button></form>
               </li>

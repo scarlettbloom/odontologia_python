@@ -114,6 +114,8 @@ def buscar_solapamiento(entrada, salida, excluir_id=None, id_doctor=None):
 def validar_reglas_agenda(entrada, salida, excluir_id=None, id_doctor=None):
     if entrada < timezone.now():
         raise BusinessError("No es posible agendar una cita en una fecha pasada.")
+    if entrada.minute or entrada.second or entrada.microsecond:
+        raise BusinessError("Las citas deben iniciar en una hora exacta, por ejemplo, 10:00.")
     apertura = time.fromisoformat(settings.HORARIO_APERTURA)
     cierre = time.fromisoformat(settings.HORARIO_CIERRE)
     if salida.time() > cierre:

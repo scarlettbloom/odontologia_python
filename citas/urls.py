@@ -25,6 +25,7 @@ for panel in ("admin", "empleado"):
     ]
 urlpatterns += [
     path("cliente/citas", v.cliente_citas),
+    path("cliente/citas/calendario", v.citas_calendario, {"panel": "cliente"}),
     path("cliente/citas/reporte/<str:formato>", v.cliente_reporte),
     path("cliente/citas/<int:id_cita>/editar", v.cliente_editar),
     path("cliente/citas/<int:id_cita>/pdf", v.cliente_pdf),

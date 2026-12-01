@@ -1,11 +1,102 @@
+from unittest import skipUnless
+
+from django.db import IntegrityError, connection, transaction
 from django.core import mail
 from django.test import TestCase
 
+from allauth.account.models import EmailAddress
 from core.exceptions import BusinessError
 
 from .forms import PerfilForm
 from .models import EstadoUsuario, Rol, Usuario
 from .services import actualizar, actualizar_perfil, crear, desactivar_cuenta, reactivar_cuenta
+
+
+class RegistroTests(TestCase):
+    def test_registro_normal_guarda_telefono_y_correo_allauth(self):
+        telefono = "3161234567"
+        respuesta = self.client.post(
+            "/register",
+            {
+                "nombre": "Laura",
+                "apellido": "Gomez",
+                "email": "laura.registro@example.com",
+                "telefono": telefono,
+                "password": "Clave123!segura",
+            },
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        usuario = Usuario.objects.get(email="laura.registro@example.com")
+        self.assertEqual(usuario.telefono, telefono)
+        correo = EmailAddress.objects.get(user=usuario, email=usuario.email)
+        self.assertTrue(correo.primary)
+        self.assertFalse(correo.verified)
+
+    def test_alta_desde_usuarios_admin_guarda_correo_allauth(self):
+        administrador = Usuario.objects.create_user(
+            "admin.registro@example.com",
+            "Clave123!segura",
+            name="Admin",
+            rol=Rol.ADMINISTRADOR,
+        )
+        self.client.force_login(administrador)
+        telefono = "3171234567"
+
+        respuesta = self.client.post(
+            "/admin/usuarios",
+            {
+                "name": "Cliente Nuevo",
+                "email": "cliente.nuevo@example.com",
+                "telefono": telefono,
+                "rol": Rol.CLIENTE,
+                "password": "Clave123!segura",
+            },
+        )
+
+        self.assertRedirects(respuesta, "/admin/usuarios", fetch_redirect_response=False)
+        usuario = Usuario.objects.get(email="cliente.nuevo@example.com")
+        self.assertEqual(usuario.telefono, telefono)
+        correo = EmailAddress.objects.get(user=usuario, email=usuario.email)
+        self.assertTrue(correo.primary)
+        self.assertFalse(correo.verified)
+
+
+@skipUnless(connection.vendor == "mysql", "MySQL-specific generated-column indexes")
+class EmailAddressConstraintTests(TestCase):
+    def test_mysql_indexes_enforce_emailaddress_constraints(self):
+        with connection.cursor() as cursor:
+            constraints = connection.introspection.get_constraints(cursor, EmailAddress._meta.db_table)
+
+        self.assertTrue(constraints["unique_primary_email_mysql"]["unique"])
+        self.assertTrue(constraints["unique_verified_email_mysql"]["unique"])
+
+        usuario = Usuario.objects.create_user("principal@example.com", "Clave123!", name="Principal")
+        otro_usuario = Usuario.objects.create_user("otro@example.com", "Clave123!", name="Otro")
+        EmailAddress.objects.create(
+            user=usuario,
+            email="principal@example.com",
+            primary=True,
+            verified=True,
+        )
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                EmailAddress.objects.create(
+                    user=usuario,
+                    email="secundario@example.com",
+                    primary=True,
+                    verified=False,
+                )
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                EmailAddress.objects.create(
+                    user=otro_usuario,
+                    email="principal@example.com",
+                    primary=False,
+                    verified=True,
+                )
 
 
 class PerfilTests(TestCase):
