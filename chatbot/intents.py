@@ -28,6 +28,10 @@ INTENCIONES = {
         r"\bcatalogo\b", r"\bque ofrecen\b", r"\bque hacen\b", r"\btarifas?\b",
         r"\blimpieza dental\b", r"\bortodoncia\b", r"\bendodoncia\b",
     ],
+    "doctores": [
+        r"\bdoctores?\b", r"\bodontologos?\b", r"\bprofesionales?\b",
+        r"\bquienes atienden\b", r"\bservicios de cada doctor\b",
+    ],
     "agendar": [
         r"\bagenda(?:r|me|nos)?\b", r"\bcita\b", r"\breservar\b", r"\bsacar cita\b",
         r"\bpedir cita\b", r"\bprogramar\b", r"\bquiero una cita\b",
@@ -77,7 +81,7 @@ def detectar_intencion(texto: str, estado: dict | None = None) -> str:
     flujo = estado.get("flujo")
     if es_abortar_accion(texto):
         return "cancelar_accion"
-    if flujo == "agendar" and estado.get("paso") in {"paciente", "servicio", "fecha", "confirmar"}:
+    if flujo == "agendar" and estado.get("paso") in {"paciente", "servicio", "doctor", "fecha", "confirmar"}:
         if re.search(r"\b(cancelar|anular)\b", norm) and re.search(r"\bcitas?\b", norm):
             return "cancelar"
         if re.search(r"\b(cancelar|anular)\b", norm):
@@ -105,6 +109,8 @@ def detectar_intencion(texto: str, estado: dict | None = None) -> str:
     # «¿Cómo agendo?» es una guía: no debe abrir el flujo ni listar pacientes.
     if "navegacion" in nombres and re.search(r"\bcomo\b", norm):
         return "navegacion"
+    if "doctores" in nombres:
+        return "doctores"
     if "actualizar" in nombres:
         return "actualizar"
     if "cancelar" in nombres and "agendar" in nombres:

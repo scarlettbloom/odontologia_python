@@ -71,6 +71,7 @@ class ReglasHorarioCitasTests(TestCase):
         )
         cliente = Cliente.objects.create(usuario=usuario)
         doctor = Doctor.objects.create(nombre="Ana", apellido="Doctora", email="doctora@example.com")
+        doctor.servicios.add(servicio)
 
         sabado = fecha_proxima_con_dia_semana(5)
         entrada_sabado = datetime.combine(sabado, time(14))
@@ -181,3 +182,65 @@ class CalendarioHorarioCitasTests(TestCase):
             f'value="{fecha_entrada:%Y-%m-%dT%H:%M}" data-cita-fecha-hora',
             respuesta_editar_cliente.content.decode(),
         )
+
+
+class DoctoresPanelTests(TestCase):
+    def setUp(self):
+        self.admin = Usuario.objects.create_user(
+            "admin-doctores@example.com", "Clave*123", name="Admin", rol=Rol.ADMINISTRADOR,
+        )
+        self.client.force_login(self.admin, backend="accounts.backends.UsuarioBackend")
+        self.servicio = Servicio.objects.create(nombre="Limpieza", costo=Decimal("120000"))
+        self.doctor = services.crear_doctor(
+            "Ana", "Pérez", "ana@example.com", servicio_ids=[self.servicio.pk], rethus="RH-123",
+        )
+
+    def test_crear_y_editar_se_abren_en_modales_sobre_la_lista(self):
+        nueva = self.client.get("/admin/doctores/nuevo")
+        self.assertEqual(nueva.status_code, 200)
+        self.assertContains(nueva, 'id="modalNuevoDoctor"')
+        self.assertContains(nueva, "ReTHUS (opcional)")
+        self.assertContains(nueva, "Limpieza")
+
+        editar = self.client.get(f"/admin/doctores/{self.doctor.pk}/editar")
+        self.assertEqual(editar.status_code, 200)
+        self.assertContains(editar, 'id="modalEditarDoctor"')
+        self.assertContains(editar, 'id="modalNuevoDoctor"')
+
+    def test_rechaza_nombres_con_numeros_y_telefonos_con_letras(self):
+        with self.assertRaisesMessage(BusinessError, "nombre solo puede contener letras"):
+            services.crear_doctor("Ana2", "Pérez", "ana2@example.com", servicio_ids=[self.servicio.pk])
+        with self.assertRaisesMessage(BusinessError, "teléfono debe contener solo números"):
+            services.crear_doctor("Luis", "Pérez", "luis@example.com", telefono="abc123", servicio_ids=[self.servicio.pk])
+
+    def test_se_puede_desactivar_reactivar_y_seguir_viendolo_en_la_lista(self):
+        url = f"/admin/doctores/{self.doctor.pk}/estado"
+        self.client.post(url)
+        self.doctor.refresh_from_db()
+        self.assertFalse(self.doctor.activo)
+        self.assertContains(self.client.get("/admin/doctores"), "Inactivo")
+        self.client.post(url)
+        self.doctor.refresh_from_db()
+        self.assertTrue(self.doctor.activo)
+
+    def test_no_se_elimina_con_citas_pendientes_y_si_tras_cancelarlas(self):
+        usuario = Usuario.objects.create_user(
+            "paciente-doctores@example.com", "Clave*123", name="Paciente", rol=Rol.CLIENTE,
+        )
+        cliente = Cliente.objects.create(usuario=usuario)
+        fecha = datetime.combine(fecha_proxima_con_dia_semana(0), time(10))
+        cita = Cita.objects.create(
+            fecha_entrada=fecha, fecha_salida=fecha + timedelta(hours=1),
+            cliente=cliente, servicio=self.servicio, doctor=self.doctor,
+        )
+        url = f"/admin/doctores/{self.doctor.pk}/eliminar"
+        respuesta = self.client.post(url, follow=True)
+        self.assertContains(respuesta, "primero cancela o elimina")
+        self.assertTrue(Doctor.objects.filter(pk=self.doctor.pk).exists())
+
+        cita.estado = EstadoCita.CANCELADA
+        cita.save(update_fields=["estado"])
+        self.client.post(url)
+        self.assertFalse(Doctor.objects.filter(pk=self.doctor.pk).exists())
+        cita.refresh_from_db()
+        self.assertEqual(cita.doctor.email, "doctor-historico@local.invalid")

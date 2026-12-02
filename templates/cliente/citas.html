@@ -98,14 +98,14 @@
                     data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <div class="mb-3"><label class="form-label">Servicio</label><select name="idservicio"
-                        class="form-select" required>{% for s in servicios %}<option value="{{ s.pk }}">{{ s.nombre }}
+                <div class="mb-3"><label class="form-label">Servicio</label><select name="idservicio" class="form-select servicio-select"
+                        required>{% for s in servicios %}<option value="{{ s.pk }}">{{ s.nombre }}
                         </option>{% endfor %}</select></div>
                 <div class="mb-3">
                     <label class="form-label">Doctor</label>
-                    <select name="iddoctor" class="form-select" required>
+                    <select name="iddoctor" class="form-select doctor-select" required>
                         {% for d in doctores %}
-                        <option value="{{ d.pk }}">{{ d.nombre_completo }}{% if d.especialidad %} · {{ d.especialidad }}{% endif %}</option>
+                        <option value="{{ d.pk }}" data-servicios="{% for s in d.servicios.all %}{{ s.pk }}{% if not forloop.last %},{% endif %}{% endfor %}">{{ d.nombre_completo }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -128,8 +128,8 @@
             <div class="modal-body">
                 <div class="alert alert-warning py-2">Al modificarla, la cita vuelve a estado PENDIENTE para revisión.
                 </div>
-                <div class="mb-3"><label class="form-label">Servicio</label><select name="idservicio"
-                        class="form-select" required>
+                <div class="mb-3"><label class="form-label">Servicio</label><select name="idservicio" class="form-select servicio-select"
+                        required>
                         {% for s in servicios %}
                         <option value="{{ s.pk }}" {% if s.pk == cita_editar.servicio_id %} selected{% endif %}>
                             {{ s.nombre }}
@@ -138,10 +138,10 @@
                     </select></div>
                 <div class="mb-3">
                     <label class="form-label">Doctor</label>
-                    <select name="iddoctor" class="form-select" required>
+                    <select name="iddoctor" class="form-select doctor-select" required>
                         {% for d in doctores %}
-                        <option value="{{ d.pk }}" {% if d.pk == cita_editar.doctor_id %}selected{% endif %}>
-                            {{ d.nombre_completo }}{% if d.especialidad %} · {{ d.especialidad }}{% endif %}
+                        <option value="{{ d.pk }}" data-servicios="{% for s in d.servicios.all %}{{ s.pk }}{% if not forloop.last %},{% endif %}{% endfor %}"{% if d.pk == cita_editar.doctor_id %} selected{% endif %}>
+                            {{ d.nombre_completo }}
                         </option>
                         {% endfor %}
                     </select>
@@ -153,4 +153,22 @@
         </form>
     </div>
 </div>{% endif %}
+<script>
+document.querySelectorAll('.modal').forEach(function (modal) {
+  var servicio = modal.querySelector('.servicio-select');
+  var doctor = modal.querySelector('.doctor-select');
+  if (!servicio || !doctor) return;
+  function filtrarDoctores() {
+    var idServicio = servicio.value;
+    Array.from(doctor.options).forEach(function (opcion) {
+      var disponibles = (opcion.dataset.servicios || '').split(',');
+      opcion.disabled = !disponibles.includes(idServicio);
+      opcion.hidden = opcion.disabled;
+    });
+    if (doctor.selectedOptions.length && doctor.selectedOptions[0].disabled) doctor.value = '';
+  }
+  servicio.addEventListener('change', filtrarDoctores);
+  filtrarDoctores();
+});
+</script>
 {% endblock %}

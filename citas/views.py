@@ -48,7 +48,8 @@ def _clientes():
 def _ctx_panel(request, panel, citas, cita_editar=None):
     return {"citas": citas, "panel": panel, "base_url": f"/{panel}/citas", "clientes": _clientes(),
             "servicios": Servicio.objects.order_by("nombre"), "estados": EstadoCita.choices,
-            "doctores": services.listar_doctores(), "f": request.GET, "cita_editar": cita_editar}
+            "doctores": services.listar_doctores().prefetch_related("servicios"), "f": request.GET,
+            "cita_editar": cita_editar}
 
 
 # ── Admin / Empleado ────────────────────────────────────────────────
@@ -296,28 +297,23 @@ def historial_reporte(request, panel, formato):
 
 
 # ── Doctores ─────────────────────────────────────────────────────────
+def _render_doctores(request, panel, doctor=None, abrir_crear=False, form_data=None, error=None):
+    selected_service_ids = (
+        form_data.getlist("servicios") if form_data is not None
+        else list(doctor.servicios.values_list("pk", flat=True)) if doctor else []
+    )
+    return render(request, "citas/doctores.html", {
+        "doctores": services.listar_doctores(activos=False).prefetch_related("servicios"),
+        "servicios_disponibles": Servicio.objects.order_by("nombre"),
+        "panel": panel, "base_url": f"/{panel}/doctores", "doctor_form": doctor,
+        "abrir_crear": abrir_crear, "form_data": form_data, "error_form": error,
+        "selected_service_ids": [str(pk) for pk in selected_service_ids],
+    })
+
+
 @por_panel
 def doctores_lista(request, panel):
-    if request.method == "POST":
-        p = request.POST
-        try:
-            services.crear_doctor(
-                nombre=p.get("nombre"),
-                apellido=p.get("apellido"),
-                email=p.get("email"),
-                telefono=p.get("telefono") or None,
-                especialidad=p.get("especialidad") or None,
-                numero_colegiado=p.get("numero_colegiado") or None,
-                activo=p.get("activo") != "off"
-            )
-            flash_ok(request, "Doctor creado correctamente.")
-        except BusinessError as e:
-            flash_error(request, str(e))
-        return redirect(f"/{panel}/doctores")
-    doctores = services.listar_doctores()
-    return render(request, "citas/doctores.html", {
-        "doctores": doctores, "panel": panel, "base_url": f"/{panel}/doctores", "f": request.GET
-    })
+    return _render_doctores(request, panel)
 
 
 @por_panel
@@ -330,17 +326,13 @@ def doctor_crear(request, panel):
                 apellido=p.get("apellido"),
                 email=p.get("email"),
                 telefono=p.get("telefono") or None,
-                especialidad=p.get("especialidad") or None,
-                numero_colegiado=p.get("numero_colegiado") or None,
-                activo=p.get("activo") != "off"
+                servicio_ids=p.getlist("servicios"), rethus=p.get("rethus") or None,
             )
             flash_ok(request, "Doctor creado correctamente.")
         except BusinessError as e:
-            flash_error(request, str(e))
+            return _render_doctores(request, panel, abrir_crear=True, form_data=p, error=str(e))
         return redirect(f"/{panel}/doctores")
-    return render(request, "citas/doctor_form.html", {
-        "panel": panel, "base_url": f"/{panel}/doctores", "doctor": None
-    })
+    return _render_doctores(request, panel, abrir_crear=True)
 
 
 @por_panel
@@ -355,17 +347,22 @@ def doctor_editar(request, panel, id_doctor):
                 apellido=p.get("apellido"),
                 email=p.get("email"),
                 telefono=p.get("telefono") or None,
-                especialidad=p.get("especialidad") or None,
-                numero_colegiado=p.get("numero_colegiado") or None,
+                servicio_ids=p.getlist("servicios"), rethus=p.get("rethus") or None,
                 activo=p.get("activo") == "on"
             )
             flash_ok(request, "Doctor actualizado correctamente.")
         except BusinessError as e:
-            flash_error(request, str(e))
+            return _render_doctores(request, panel, doctor=doctor, form_data=p, error=str(e))
         return redirect(f"/{panel}/doctores")
-    return render(request, "citas/doctor_form.html", {
-        "panel": panel, "base_url": f"/{panel}/doctores", "doctor": doctor
-    })
+    return _render_doctores(request, panel, doctor=doctor)
+
+
+@por_panel
+def doctor_cambiar_estado(request, panel, id_doctor):
+    if request.method == "POST":
+        doctor = services.cambiar_estado_doctor(id_doctor)
+        flash_ok(request, f"Doctor {'activado' if doctor.activo else 'desactivado'} correctamente.")
+    return redirect(f"/{panel}/doctores")
 
 
 @por_panel
@@ -388,7 +385,8 @@ def _filtros_cliente(g):
 
 def _ctx_cliente(request, citas, cita_editar=None):
     return {"citas": citas, "servicios": Servicio.objects.order_by("nombre"), "estados": EstadoCita.choices,
-            "doctores": services.listar_doctores(), "f": request.GET, "cita_editar": cita_editar}
+            "doctores": services.listar_doctores().prefetch_related("servicios"), "f": request.GET,
+            "cita_editar": cita_editar}
 
 
 @rol_requerido(Rol.CLIENTE)

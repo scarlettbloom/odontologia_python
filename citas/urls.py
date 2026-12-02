@@ -9,6 +9,7 @@ for panel in ("admin", "empleado"):
         path(f"{panel}/doctores", v.doctores_lista, k),
         path(f"{panel}/doctores/nuevo", v.doctor_crear, k),
         path(f"{panel}/doctores/<int:id_doctor>/editar", v.doctor_editar, k),
+        path(f"{panel}/doctores/<int:id_doctor>/estado", v.doctor_cambiar_estado, k),
         path(f"{panel}/doctores/<int:id_doctor>/eliminar", v.doctor_eliminar, k),
         path(f"{panel}/citas", v.citas_lista, k),
         path(f"{panel}/citas/calendario", v.citas_calendario, k),
