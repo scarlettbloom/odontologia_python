@@ -6,6 +6,8 @@ import jwt
 from django.conf import settings
 from django.contrib.auth import get_user_model
 
+from .services import correo_verificado_o_no_requerido
+
 
 def _clave():
     try:
@@ -36,7 +38,9 @@ def usuario_desde_token(token):
     except jwt.PyJWTError:
         return None
     usuario = get_user_model().objects.filter(email=datos.get("sub")).first()
-    return usuario if usuario and usuario.is_active else None
+    if not usuario or not usuario.is_active:
+        return None
+    return usuario if correo_verificado_o_no_requerido(usuario) else None
 
 
 class JWTBearerMiddleware:

@@ -112,7 +112,9 @@ LOGIN_URL = "/login"
 LOGIN_REDIRECT_URL = "/post-login"
 LOGOUT_REDIRECT_URL = "/login"
 SESSION_COOKIE_AGE = 60 * 60 * 24  # 24 h, igual que la expiración del JWT
-SESSION_COOKIE_SAMESITE = "Strict"
+# Google OAuth vuelve al sitio desde un dominio externo mediante una navegación GET.
+# Lax conserva la protección CSRF y permite que la cookie de sesión llegue al callback.
+SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = env("COOKIE_SECURE", "0") == "1"
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
 
@@ -121,7 +123,10 @@ SITE_ID = 1
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SIGNUP_FIELDS = ["email*"]
 ACCOUNT_USER_MODEL_USERNAME_FIELD = None
-ACCOUNT_EMAIL_VERIFICATION = "none"
+ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+ACCOUNT_EMAIL_CONFIRMATION_ANONYMOUS_REDIRECT_URL = "/login?email_confirmed=1"
+ACCOUNT_ADAPTER = "accounts.adapters.AccountAdapter"
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 24
 SOCIALACCOUNT_LOGIN_ON_GET = True
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
 SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
@@ -139,7 +144,7 @@ SOCIALACCOUNT_PROVIDERS = {
 }
 
 # JWT (solo para /api/auth/**)
-JWT_SECRET = env("JWT_SECRET", "T2RvbnRvbG9naWFfV2lsc29uX01vbnRlbmVncm8zMTMyMDcyMDgwQA==")
+JWT_SECRET = env("JWT_SECRET", "")
 JWT_EXPIRACION_SEGUNDOS = 86400
 
 # ── Internacionalización ────────────────────────────────────────────

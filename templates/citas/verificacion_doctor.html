@@ -1,0 +1,18 @@
+{% extends "auth_base.html" %}
+{% block title %}Verificación de correo{% endblock %}
+{% block content %}
+<main>
+    <div class="login-container">
+        <h2>{% if verificado %}Correo verificado{% elif confirmar %}Confirmar correo{% else %}No se pudo verificar{% endif %}</h2>
+        <div class="form-alert {% if verificado or confirmar %}form-alert-success{% else %}form-alert-error{% endif %}" role="status">
+            {{ mensaje }}
+        </div>
+        {% if confirmar %}
+        <form method="post">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-primary w-100">Confirmar correo</button>
+        </form>
+        {% endif %}
+    </div>
+</main>
+{% endblock %}

@@ -48,6 +48,45 @@ class RegistroForm(forms.Form):
         return v
 
 
+class TelefonoGoogleForm(forms.Form):
+    telefono = forms.CharField(max_length=10, label="Numero de celular")
+
+    def clean_telefono(self):
+        telefono = self.cleaned_data["telefono"].strip()
+        if not re.fullmatch(r"[0-9]{10}", telefono):
+            raise forms.ValidationError("El numero de celular debe tener exactamente 10 digitos.")
+        return telefono
+
+
+class EstablecerContrasenaForm(forms.Form):
+    password1 = forms.CharField(
+        min_length=6,
+        label="Nueva contraseña",
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+    password2 = forms.CharField(
+        label="Confirmar contraseña",
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+
+    def clean_password1(self):
+        password = self.cleaned_data["password1"]
+        if not CLAVE_FUERTE.fullmatch(password):
+            raise forms.ValidationError(
+                "La contraseña debe incluir una mayúscula, al menos tres números "
+                "y un carácter especial."
+            )
+        return password
+
+    def clean(self):
+        datos = super().clean()
+        password1 = datos.get("password1")
+        password2 = datos.get("password2")
+        if password1 and password2 and password1 != password2:
+            self.add_error("password2", "Las contraseñas no coinciden.")
+        return datos
+
+
 class PerfilForm(forms.Form):
     nombre = forms.CharField(max_length=100)
     apellido = forms.CharField(max_length=100, required=False)

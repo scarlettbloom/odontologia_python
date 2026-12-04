@@ -5,10 +5,13 @@ from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
+from django.core import signing
 from django.core.mail import EmailMultiAlternatives
 from django.db.models import Q
 from django.template.loader import render_to_string
+from django.urls import reverse
 
+from allauth.account.models import EmailAddress
 from accounts.models import EstadoUsuario, Rol, Usuario
 
 log = logging.getLogger(__name__)
@@ -34,21 +37,68 @@ def _enviar(destino, asunto, plantilla, contexto, adjunto=None):
         return False
 
 
-def enviar_bienvenida(destino, nombre):
-    _enviar(destino, "Bienvenido a Dr. Wilson Montenegro", "emails/bienvenida.html", {"nombre": nombre or "Usuario"})
-
-
-def enviar_bienvenida_usuario(destino, nombre, rol, password):
+def enviar_bienvenida_usuario(destino, nombre, rol, password_url=None):
+    contexto = {"nombre": nombre or "Usuario"}
     if rol == Rol.CLIENTE:
-        enviar_bienvenida(destino, nombre)
-        return
-    nombre_rol = Rol(rol).label
-    _enviar(
+        return _enviar(
+            destino,
+            "Tu cuenta fue creada correctamente",
+            "emails/bienvenida.html",
+            contexto,
+        )
+
+    if not password_url:
+        raise ValueError("El correo de bienvenida del equipo requiere un enlace seguro.")
+    contexto.update({"rol": Rol(rol).label, "email": destino})
+    contexto["password_url"] = password_url
+    return _enviar(
         destino,
         "Tu cuenta fue creada correctamente",
         "emails/bienvenida_usuario.html",
-        {"nombre": nombre or "Usuario", "rol": nombre_rol, "email": destino, "password": password},
+        contexto,
     )
+
+
+def enviar_restablecimiento_contrasena(destino, nombre, password_url):
+    return _enviar(
+        destino,
+        "Restablece la contraseña de tu cuenta",
+        "emails/restablecimiento_contrasena.html",
+        {"nombre": nombre or "Usuario", "password_url": password_url},
+    )
+
+
+def enviar_verificacion_doctor(doctor, request):
+    token = signing.dumps(
+        {"doctor_id": doctor.pk, "email": doctor.email},
+        salt="citas.verificar_email_doctor",
+    )
+    url = request.build_absolute_uri(
+        reverse("doctor_verificar_email", kwargs={"token": token})
+    )
+    return _enviar(
+        doctor.email,
+        "Verifica el correo del equipo odontológico",
+        "emails/verificacion_doctor.html",
+        {"nombre": doctor.nombre_completo, "url_verificacion": url},
+    )
+
+
+def enviar_bienvenida_doctor(doctor):
+    return _enviar(
+        doctor.email,
+        "Bienvenido al equipo odontológico",
+        "emails/bienvenida_doctor.html",
+        {"nombre": doctor.nombre_completo, "rol": "Doctores", "email": doctor.email},
+    )
+
+
+def _correo_usuario_verificado(usuario):
+    return EmailAddress.objects.filter(
+        user=usuario,
+        email__iexact=usuario.email,
+        verified=True,
+    ).exists()
 
 
 def _cita_valida(cita):
@@ -69,10 +119,20 @@ def _datos_cita(cita):
     }
 
 
-def _destinatarios_equipo():
-    return Usuario.objects.filter(
-        rol__in=(Rol.ADMINISTRADOR, Rol.EMPLEADO),
-    ).filter(Q(estado=EstadoUsuario.ACTIVO) | Q(estado__isnull=True)).exclude(email="").values_list("email", flat=True)
+def _destinatarios_equipo(cita):
+    empleados = Usuario.objects.filter(
+        rol=Rol.EMPLEADO,
+    ).filter(
+        Q(estado=EstadoUsuario.ACTIVO) | Q(estado__isnull=True),
+    ).exclude(email="")
+    destinatarios = {
+        empleado.email
+        for empleado in empleados
+        if _correo_usuario_verificado(empleado)
+    }
+    if cita.doctor and cita.doctor.email_verificado:
+        destinatarios.add(cita.doctor.email)
+    return sorted(destinatarios)
 
 
 def _utc(dt):
@@ -110,6 +170,8 @@ def _datos_calendario(cita, datos):
 def enviar_confirmacion_cita(cita):
     if not _cita_valida(cita):
         return
+    if not _correo_usuario_verificado(cita.cliente.usuario):
+        return
     d = _datos_cita(cita)
     adjunto = _datos_calendario(cita, d)
     _enviar(d["email"], "Confirmación de cita odontológica", "emails/confirmacion.html", d,
@@ -121,7 +183,7 @@ def enviar_aviso_confirmacion_equipo(cita):
         return
     d = _datos_cita(cita)
     adjunto = _datos_calendario(cita, d)
-    for destino in _destinatarios_equipo():
+    for destino in _destinatarios_equipo(cita):
         _enviar(
             destino,
             "Cita confirmada para un cliente",
@@ -134,6 +196,8 @@ def enviar_aviso_confirmacion_equipo(cita):
 def enviar_cancelacion_cita(cita):
     if not _cita_valida(cita):
         return
+    if not _correo_usuario_verificado(cita.cliente.usuario):
+        return
     d = _datos_cita(cita)
     _enviar(d["email"], "Cancelación de cita odontológica", "emails/cancelacion.html", d)
 
@@ -142,7 +206,7 @@ def enviar_aviso_cancelacion_equipo(cita):
     if not _cita_valida(cita):
         return
     d = _datos_cita(cita)
-    for destino in _destinatarios_equipo():
+    for destino in _destinatarios_equipo(cita):
         _enviar(
             destino,
             "Un cliente canceló una cita odontológica",

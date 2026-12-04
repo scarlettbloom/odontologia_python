@@ -4,6 +4,7 @@ from datetime import datetime, time, timedelta
 from decimal import Decimal
 
 import bcrypt
+from allauth.account.models import EmailAddress
 from django.core import mail
 from django.test import Client, TestCase
 from django.utils import timezone
@@ -33,8 +34,19 @@ class Base(TestCase):
         self.emp = Usuario.objects.create_user("emp@x.com", "Clave*123", name="Emp", rol=Rol.EMPLEADO)
         self.u1 = Usuario.objects.create_user("c1@x.com", "Clave*123", name="Cliente Uno", rol=Rol.CLIENTE)
         self.u2 = Usuario.objects.create_user("c2@x.com", "Clave*123", name="Cliente Dos", rol=Rol.CLIENTE)
+        for usuario in (self.admin, self.emp, self.u1, self.u2):
+            EmailAddress.objects.update_or_create(
+                user=usuario,
+                email=usuario.email,
+                defaults={"primary": True, "verified": True},
+            )
         self.c1, self.c2 = Cliente.objects.create(usuario=self.u1), Cliente.objects.create(usuario=self.u2)
-        self.doctor = Doctor.objects.create(nombre="Ana", apellido="Doctora", email="doctor-base@example.com")
+        self.doctor = Doctor.objects.create(
+            nombre="Ana",
+            apellido="Doctora",
+            email="doctor-base@example.com",
+            email_verificado=True,
+        )
 
 
 class ReglasCitas(Base):
@@ -99,7 +111,7 @@ class ReglasCitas(Base):
         self.assertEqual(mail.outbox[0].to, [self.u1.email])
         self.assertTrue(any(a[0] == "cita.ics" for a in mail.outbox[0].attachments))
         avisos_equipo = mail.outbox[1:]
-        self.assertEqual({mensaje.to[0] for mensaje in avisos_equipo}, {self.admin.email, self.emp.email})
+        self.assertEqual({mensaje.to[0] for mensaje in avisos_equipo}, {self.emp.email, self.doctor.email})
         for mensaje in avisos_equipo:
             self.assertEqual(mensaje.subject, "Cita confirmada para un cliente")
             contenido = mensaje.alternatives[0][0]
@@ -113,8 +125,28 @@ class ReglasCitas(Base):
         citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA, id_doctor=self.doctor.pk)  # CONFIRMADA -> CONFIRMADA
         self.assertEqual(len(mail.outbox), 3)
         citas.actualizar(c.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CANCELADA, id_doctor=self.doctor.pk)
-        self.assertEqual(len(mail.outbox), 4)
+        self.assertEqual(len(mail.outbox), 6)
         self.assertIsNotNone(Cita.objects.get(pk=c.pk).fecha_cancelacion)
+
+    def test_notificaciones_cita_solo_llegan_a_correos_verificados(self):
+        EmailAddress.objects.filter(user=self.u1).update(verified=False)
+        cita = citas.agendar(manana(10), self.servicio.pk, self.c1.pk, id_doctor=self.doctor.pk)
+
+        citas.actualizar(cita.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CONFIRMADA,
+                         id_doctor=self.doctor.pk)
+
+        self.assertEqual({mensaje.to[0] for mensaje in mail.outbox}, {self.emp.email, self.doctor.email})
+        self.assertNotIn(self.u1.email, {mensaje.to[0] for mensaje in mail.outbox})
+        self.assertNotIn(self.admin.email, {mensaje.to[0] for mensaje in mail.outbox})
+        mail.outbox.clear()
+
+        EmailAddress.objects.filter(user=self.emp).update(verified=False)
+        self.doctor.email_verificado = False
+        self.doctor.save(update_fields=["email_verificado"])
+        citas.actualizar(cita.pk, manana(10), self.servicio.pk, self.c1.pk, EstadoCita.CANCELADA,
+                         id_doctor=self.doctor.pk)
+
+        self.assertEqual(mail.outbox, [])
 
     def test_horario_cancelado_se_libera_despues_de_diez_minutos(self):
         entrada = manana(10)
@@ -283,7 +315,7 @@ class ReglasCitas(Base):
         self.assertEqual(len(mail.outbox), 3)
         self.assertEqual(mail.outbox[0].to, [self.u1.email])
         avisos_equipo = mail.outbox[1:]
-        self.assertEqual({mensaje.to[0] for mensaje in avisos_equipo}, {self.admin.email, self.emp.email})
+        self.assertEqual({mensaje.to[0] for mensaje in avisos_equipo}, {self.emp.email, self.doctor.email})
         for mensaje in avisos_equipo:
             self.assertEqual(mensaje.subject, "Un cliente canceló una cita odontológica")
             contenido = mensaje.alternatives[0][0]
@@ -314,12 +346,14 @@ class ReglasCitas(Base):
 
 
 class ReglasUsuarios(Base):
-    def test_registro_crea_cliente_y_envia_bienvenida(self):
-        with self.captureOnCommitCallbacks(execute=True):
-            u = usuarios.registrar_cliente("Ana", "Lopez", "ana@x.com", "3001234567", "Abc*123456")
+    def test_registro_crea_cliente_con_correo_pendiente_de_verificacion(self):
+        u = usuarios.registrar_cliente("Ana", "Lopez", "ana@x.com", "3001234567", "Abc*123456")
         self.assertEqual(u.rol, Rol.CLIENTE)
         self.assertTrue(Cliente.objects.filter(usuario=u).exists())
-        self.assertEqual(len(mail.outbox), 1)
+        correo = EmailAddress.objects.get(user=u)
+        self.assertTrue(correo.primary)
+        self.assertFalse(correo.verified)
+        self.assertEqual(len(mail.outbox), 0)
         with self.assertRaisesMessage(BusinessError, "Ya existe una cuenta"):
             usuarios.registrar_cliente("Ana", "Lopez", "ana@x.com", "3001234567", "Abc*123456")
 
@@ -434,7 +468,8 @@ class Seguridad(Base):
         self.assertEqual(r.status_code, 200)
         self.assertFalse(Usuario.objects.filter(email="a@x.com").exists())
         r = self.client.post("/register", {"nombre": "Ana", "apellido": "Lopez", "email": "a@x.com", "telefono": "3001234567", "password": "Abc*123456"})
-        self.assertContains(r, "Registro exitoso")
+        self.assertContains(r, "Por favor, verifica tu correo")
+        self.assertFalse(EmailAddress.objects.filter(email="a@x.com", verified=True).exists())
 
 
 class Flujos(Base):

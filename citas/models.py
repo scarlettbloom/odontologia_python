@@ -19,6 +19,8 @@ class Doctor(models.Model):
     especialidad = models.CharField(max_length=100, null=True, blank=True)
     numero_colegiado = models.CharField(max_length=50, unique=True, null=True, blank=True)
     activo = models.BooleanField(default=True)
+    email_verificado = models.BooleanField(default=False)
+    bienvenida_enviada = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True, null=True)
     updated_at = models.DateTimeField(auto_now=True, null=True)
 

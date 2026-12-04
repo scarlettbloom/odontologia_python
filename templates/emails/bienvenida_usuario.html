@@ -1,16 +1,14 @@
 {% extends "emails/base.html" %}
 {% block contenido %}
 <h2 style="margin-top:0;">¡Bienvenido, {{ nombre }}!</h2>
-<p>Tu cuenta se creó correctamente. Ya puedes ingresar al sistema como <strong>{{ rol }}</strong> con estos datos:</p>
+<p>Tu correo fue verificado y tu cuenta está lista. Tu rol en el sistema es <strong>{{ rol }}</strong>.</p>
 <table style="width:100%;border-collapse:collapse;margin:16px 0;">
   <tr>
     <td style="padding:8px;background:#e9f5ee;"><strong>Correo</strong></td>
     <td style="padding:8px;">{{ email }}</td>
   </tr>
-  <tr>
-    <td style="padding:8px;background:#e9f5ee;"><strong>Contraseña</strong></td>
-    <td style="padding:8px;">{{ password }}</td>
-  </tr>
 </table>
-<p>Por seguridad, te recomendamos cambiar la contraseña después de iniciar sesión.</p>
+<p>Para activar tu acceso, define una contraseña personal con este enlace de un solo uso:</p>
+<p><a href="{{ password_url }}">Definir mi contraseña</a></p>
+<p>Por seguridad, el enlace vence en 24 horas. No compartas este correo.</p>
 {% endblock %}

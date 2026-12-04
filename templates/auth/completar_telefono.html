@@ -1,0 +1,26 @@
+{% extends "public_base.html" %}
+{% load static %}
+
+{% block title %}Completa tu cuenta{% endblock %}
+{% block css %}
+<link rel="stylesheet" href="{% static 'css/login.css' %}?v=4">
+{% endblock %}
+
+{% block content %}
+<main class="container py-5">
+    <div class="login-container">
+        <h1 class="h3 mb-2">Completa tu cuenta</h1>
+        <p class="text-muted mb-4">Ingresa tu número de celular para continuar con tu cuenta de Google.</p>
+        <form method="post">
+            {% csrf_token %}
+            <label for="id_telefono" class="form-label">Número de celular</label>
+            <input id="id_telefono" type="tel" name="telefono" class="form-control" required
+                inputmode="numeric" autocomplete="tel" maxlength="10" pattern="[0-9]{10}"
+                placeholder="3001234567" value="{{ form.telefono.value|default:'' }}"
+                oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)">
+            {% for error in form.telefono.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+            <button type="submit" class="btn btn-primary w-100 mt-4">Guardar y continuar</button>
+        </form>
+    </div>
+</main>
+{% endblock %}

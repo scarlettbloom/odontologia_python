@@ -1,0 +1,7 @@
+{% extends "emails/base.html" %}
+{% block contenido %}
+<h2 style="margin-top:0;">¡Bienvenido, {{ nombre }}!</h2>
+<p>Tu correo fue verificado y ya haces parte del equipo como <strong>{{ rol }}</strong>.</p>
+<p>Recibirás por este medio las notificaciones de confirmación y cancelación de las citas que tengas asignadas.</p>
+<p>Correo registrado: <strong>{{ email }}</strong></p>
+{% endblock %}

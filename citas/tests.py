@@ -1,7 +1,9 @@
+import re
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
-from django.test import TestCase
+from django.core import mail
+from django.test import RequestFactory, TestCase
 from django.utils import timezone
 
 from accounts.models import Cliente, Rol, Usuario
@@ -181,3 +183,52 @@ class CalendarioHorarioCitasTests(TestCase):
             f'value="{fecha_entrada:%Y-%m-%dT%H:%M}" data-cita-fecha-hora',
             respuesta_editar_cliente.content.decode(),
         )
+
+
+class VerificacionDoctorTests(TestCase):
+    def test_cambiar_correo_doctor_reinicia_verificacion_y_bienvenida(self):
+        doctor = Doctor.objects.create(
+            nombre="Ana",
+            apellido="Doctora",
+            email="ana.antigua@example.com",
+            email_verificado=True,
+            bienvenida_enviada=True,
+        )
+
+        services.actualizar_doctor(
+            doctor.pk,
+            "Ana",
+            "Doctora",
+            "ana.nueva@example.com",
+        )
+
+        doctor.refresh_from_db()
+        self.assertFalse(doctor.email_verificado)
+        self.assertFalse(doctor.bienvenida_enviada)
+
+    def test_verificar_correo_envia_bienvenida_sin_credenciales(self):
+        request = RequestFactory().get("/")
+        doctor = services.crear_doctor("Ana", "Doctora", "ana.doctora@example.com")
+        self.assertTrue(services.reenviar_verificacion_doctor(doctor.pk, request))
+
+        self.assertFalse(doctor.email_verificado)
+        self.assertEqual(len(mail.outbox), 1)
+        contenido_verificacion = mail.outbox[0].alternatives[0][0]
+        coincidencia = re.search(r"/doctor/verificar-email/([^\"<\s]+)", contenido_verificacion)
+        self.assertIsNotNone(coincidencia)
+
+        url_verificacion = f"/doctor/verificar-email/{coincidencia.group(1)}"
+        confirmacion = self.client.get(url_verificacion)
+        self.assertEqual(confirmacion.status_code, 200)
+        doctor.refresh_from_db()
+        self.assertFalse(doctor.email_verificado)
+        respuesta = self.client.post(url_verificacion)
+
+        self.assertEqual(respuesta.status_code, 200)
+        doctor.refresh_from_db()
+        self.assertTrue(doctor.email_verificado)
+        self.assertTrue(doctor.bienvenida_enviada)
+        self.assertEqual(len(mail.outbox), 2)
+        bienvenida = mail.outbox[1].alternatives[0][0]
+        self.assertIn("Doctores", bienvenida)
+        self.assertNotIn("Contraseña", bienvenida)

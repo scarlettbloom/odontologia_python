@@ -1,0 +1,11 @@
+{% extends "emails/base.html" %}
+{% block contenido %}
+<h2 style="margin-top:0;">Verifica tu correo, {{ nombre }}</h2>
+<p>Confirma que esta dirección de correo te pertenece para recibir los avisos de tus citas.</p>
+<p style="text-align:center;margin:24px 0;">
+  <a href="{{ url_verificacion }}" style="background:#0d6efd;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;">
+    Verificar correo
+  </a>
+</p>
+<p>Si no esperabas este mensaje, puedes ignorarlo.</p>
+{% endblock %}

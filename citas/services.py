@@ -198,7 +198,18 @@ def agendar(fecha_entrada, id_servicio, id_cliente, estado=None, id_doctor=None)
     cita.doctor = doctor
     if estado:
         cita.estado = estado
+    if cita.estado == EstadoCita.CANCELADA:
+        cita.fecha_cancelacion = timezone.now()
     cita.save()
+    # Si se crea directamente con un estado final, notificar en este mismo flujo.
+    from core import emails
+
+    if cita.estado == EstadoCita.CONFIRMADA:
+        emails.enviar_confirmacion_cita(cita)
+        emails.enviar_aviso_confirmacion_equipo(cita)
+    elif cita.estado == EstadoCita.CANCELADA:
+        emails.enviar_cancelacion_cita(cita)
+        emails.enviar_aviso_cancelacion_equipo(cita)
     return cita
 
 
@@ -240,6 +251,7 @@ def actualizar(id_cita, fecha_entrada, id_servicio, id_cliente, estado, id_docto
         emails.enviar_aviso_confirmacion_equipo(cita)
     if anterior != EstadoCita.CANCELADA and cita.estado == EstadoCita.CANCELADA:
         emails.enviar_cancelacion_cita(cita)
+        emails.enviar_aviso_cancelacion_equipo(cita)
     return cita
 
 
@@ -281,6 +293,7 @@ def _marcar_cancelada(cita):
     from core import emails
 
     emails.enviar_cancelacion_cita(cita)
+    emails.enviar_aviso_cancelacion_equipo(cita)
     return cita
 
 
@@ -293,9 +306,6 @@ def cancelar_como_cliente(id_cita, usuario_id):
             raise BusinessError(
                 "Solo se puede cancelar una cita hasta 2 horas antes de la cita, cualquier duda contacte al 318 5377946.")
     cita = _marcar_cancelada(cita)
-    from core import emails
-
-    emails.enviar_aviso_cancelacion_equipo(cita)
     return cita
 
 def cancelar_como_staff(id_cita):
@@ -317,8 +327,26 @@ def obtener_doctor(id_doctor):
     return get_object_or_404(Doctor, pk=id_doctor)
 
 
+def reenviar_verificacion_doctor(id_doctor, request):
+    doctor = obtener_doctor(id_doctor)
+    if doctor.email_verificado and doctor.bienvenida_enviada:
+        return None
+
+    from core.emails import enviar_bienvenida_doctor, enviar_verificacion_doctor
+
+    if doctor.email_verificado:
+        enviado = enviar_bienvenida_doctor(doctor)
+        if enviado:
+            doctor.bienvenida_enviada = True
+            doctor.save(update_fields=["bienvenida_enviada", "updated_at"])
+        return enviado
+    return enviar_verificacion_doctor(doctor, request)
+
+
 @transaction.atomic
-def crear_doctor(nombre, apellido, email, telefono=None, especialidad=None, numero_colegiado=None, activo=True):
+def crear_doctor(
+    nombre, apellido, email, telefono=None, especialidad=None, numero_colegiado=None, activo=True
+):
     """Crea un nuevo doctor."""
     nombre = (nombre or "").strip()
     apellido = (apellido or "").strip()
@@ -343,7 +371,9 @@ def crear_doctor(nombre, apellido, email, telefono=None, especialidad=None, nume
 
 
 @transaction.atomic
-def actualizar_doctor(id_doctor, nombre, apellido, email, telefono=None, especialidad=None, numero_colegiado=None, activo=True):
+def actualizar_doctor(
+    id_doctor, nombre, apellido, email, telefono=None, especialidad=None, numero_colegiado=None, activo=True
+):
     """Actualiza un doctor existente."""
     doctor = obtener_doctor(id_doctor)
     nombre = (nombre or "").strip()
@@ -355,9 +385,13 @@ def actualizar_doctor(id_doctor, nombre, apellido, email, telefono=None, especia
         raise BusinessError("Ya existe otro doctor con ese email.")
     if numero_colegiado and Doctor.objects.filter(numero_colegiado=numero_colegiado).exclude(pk=id_doctor).exists():
         raise BusinessError("Ya existe otro doctor con ese número de colegiado.")
+    email_cambio = doctor.email.lower() != email.lower()
     doctor.nombre = nombre
     doctor.apellido = apellido
     doctor.email = email
+    if email_cambio:
+        doctor.email_verificado = False
+        doctor.bienvenida_enviada = False
     doctor.telefono = telefono
     doctor.especialidad = especialidad
     doctor.numero_colegiado = numero_colegiado

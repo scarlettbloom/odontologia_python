@@ -1,0 +1,15 @@
+{% extends "auth_base.html" %}
+{% block title %}Verifica tu correo{% endblock %}
+{% block content %}
+<main>
+    <div class="login-container">
+        <h2>Verifica tu correo</h2>
+        <div class="form-alert form-alert-success" role="status">{{ mensaje }}</div>
+        {% if email %}<p class="verification-email">Correo: <strong>{{ email }}</strong></p>{% endif %}
+        {% if mostrar_instrucciones_verificacion != False %}<p class="verification-instructions">Revisa tu bandeja de entrada y la carpeta de correo no deseado. Abre el enlace de verificación para activar el acceso.</p>{% endif %}
+        <a class="btn btn-primary w-100" href="{{ url_regresar|default:'/login' }}">
+            {{ texto_regresar|default:"Ir a iniciar sesión" }}
+        </a>
+    </div>
+</main>
+{% endblock %}

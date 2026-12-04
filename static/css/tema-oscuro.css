@@ -246,6 +246,43 @@ html[data-theme="dark"] .login-container button:hover {
   border-color: #407276;
 }
 
+html[data-theme="dark"] .login-container p.login-help-links {
+  color: var(--dw-muted) !important;
+}
+
+html[data-theme="dark"] .login-container p.login-help-links a,
+html[data-theme="dark"] .login-container p.login-help-links a:hover {
+  color: #b8d1d5 !important;
+}
+
+html[data-theme="dark"] .login-container p.register-account-links {
+  color: var(--dw-muted) !important;
+}
+
+html[data-theme="dark"] .login-container p.register-account-links a,
+html[data-theme="dark"] .login-container p.register-account-links a:hover {
+  color: #b8d1d5 !important;
+}
+
+html[data-theme="dark"] .login-container p.password-link-notice {
+  color: #bdc8ca !important;
+}
+
+html[data-theme="dark"] .login-container p.verification-email {
+  color: var(--dw-text) !important;
+  font-size: 16px;
+}
+
+html[data-theme="dark"] .login-container p.verification-email strong {
+  color: #b8d1d5;
+  font-weight: 700;
+}
+
+html[data-theme="dark"] .login-container p.verification-instructions {
+  color: #bdc8ca !important;
+  font-size: 15px;
+}
+
 html[data-theme="dark"] .login-container p a {
   color: var(--dw-accent);
 }

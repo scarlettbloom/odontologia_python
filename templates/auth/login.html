@@ -6,7 +6,7 @@
         <h2>Iniciar Sesión</h2>
         {% if mensaje %}<div class="form-alert form-alert-success" role="alert">{{ mensaje }}</div>{% endif %}
         {% if error %}<div class="form-alert form-alert-error" role="alert">{{ error }}</div>{% endif %}
-        <p class="text-muted">Si desactivaste tu cuenta, inicia sesión nuevamente para reactivarla.</p>
+        <p class="text-muted">Si desactivaste tu cuenta, inicia sesión nuevamente para reactivarla. Las cuentas nuevas requieren verificar el correo antes de iniciar sesión.</p>
         <form method="post" action="/login">{% csrf_token %}
             <input type="email" name="email" placeholder="Correo electrónico" required>
             <input type="password" name="password" placeholder="Contraseña" required>
@@ -15,7 +15,8 @@
             <a href="/accounts/google/login/?process=login" class="btn btn-outline-dark google-login-button w-100"><i
                     class="fa-brands fa-google"></i> Continuar con Google</a>
         </form>
-        <p>¿No tienes cuenta? <a href="/register">Regístrate aquí</a></p>
+        <p class="login-help-links">¿Olvidaste tu contraseña? <a href="/accounts/password/reset/">Restablecer contraseña</a></p>
+        <p class="login-help-links">¿No tienes cuenta? <a href="/register">Regístrate aquí</a></p>
     </div>
 </main>
 <br><br><br><br><br><br>

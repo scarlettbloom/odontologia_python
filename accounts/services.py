@@ -1,7 +1,9 @@
 """Lógica de negocio de usuarios: AuthService + UsuarioService de Spring."""
+import hashlib
 import re
 from datetime import datetime, time
 
+from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Q
 from allauth.account.models import EmailAddress
@@ -34,11 +36,37 @@ def _validar_telefono(telefono):
 
 
 def _registrar_correo_allauth(usuario):
-    EmailAddress.objects.get_or_create(
+    return EmailAddress.objects.get_or_create(
         user=usuario,
         email=usuario.email.lower(),
         defaults={"primary": True, "verified": False},
-    )
+    )[0]
+
+
+def enviar_verificacion_email(usuario, request):
+    correo = _registrar_correo_allauth(usuario)
+    if correo.verified:
+        return False
+    email_hash = hashlib.sha256(usuario.email.lower().encode()).hexdigest()
+    limite = f"verificar-correo-cuenta:{email_hash}"
+    if not cache.add(limite, True, timeout=60):
+        return False
+    correo.send_confirmation(request, signup=True)
+    return True
+
+
+def correo_verificado(usuario):
+    return EmailAddress.objects.filter(
+        user=usuario,
+        email__iexact=usuario.email,
+        verified=True,
+    ).exists()
+
+
+def correo_verificado_o_no_requerido(usuario):
+    if usuario.rol in (Rol.EMPLEADO, Rol.ADMINISTRADOR):
+        return True
+    return correo_verificado(usuario)
 
 
 @transaction.atomic
@@ -52,14 +80,7 @@ def registrar_cliente(nombre, apellido, email, telefono, password):
     usuario.save()
     _registrar_correo_allauth(usuario)
     Cliente.objects.create(usuario=usuario)
-    transaction.on_commit(lambda: _bienvenida(usuario))
     return usuario
-
-
-def _bienvenida(usuario):
-    from core.emails import enviar_bienvenida
-
-    enviar_bienvenida(usuario.email, usuario.name)
 
 
 # ── Administración de usuarios ──────────────────────────────────────
@@ -93,14 +114,7 @@ def crear(nombre, email, telefono, rol, password):
     _registrar_correo_allauth(usuario)
     if rol == Rol.CLIENTE:
         Cliente.objects.create(usuario=usuario)
-    transaction.on_commit(lambda: _bienvenida_usuario_creado(usuario, password))
     return usuario
-
-
-def _bienvenida_usuario_creado(usuario, password):
-    from core.emails import enviar_bienvenida_usuario
-
-    enviar_bienvenida_usuario(usuario.email, usuario.name, usuario.rol, password)
 
 
 @transaction.atomic
@@ -108,13 +122,29 @@ def actualizar(id_usuario, nombre, email, telefono, rol, nueva_password=None):
     nombre = _validar_nombre(nombre)
     telefono = _validar_telefono(telefono)
     usuario = Usuario.objects.get(pk=id_usuario)
+    rol_anterior = usuario.rol
+    email_cambio = usuario.email.lower() != email.lower()
     if Usuario.objects.filter(email__iexact=email).exclude(pk=id_usuario).exists():
         raise BusinessError("Ya existe otra cuenta con ese correo.")
+    if email_cambio:
+        EmailAddress.objects.filter(user=usuario, primary=True).update(primary=False)
     usuario.name, usuario.email, usuario.telefono, usuario.rol = nombre, email, telefono, rol
     usuario.apellido = ""
     if nueva_password and nueva_password.strip():
         usuario.set_password(nueva_password)
     usuario.save()
+    if rol_anterior in (Rol.EMPLEADO, Rol.ADMINISTRADOR) and rol == Rol.CLIENTE:
+        EmailAddress.objects.filter(
+            user=usuario,
+            email__iexact=usuario.email,
+        ).update(verified=False)
+    _registrar_correo_allauth(usuario)
+    if email_cambio:
+        EmailAddress.objects.get_or_create(
+            user=usuario,
+            email=email.lower(),
+            defaults={"primary": True, "verified": False},
+        )
     if rol == Rol.CLIENTE:
         Cliente.objects.get_or_create(usuario=usuario)
     return usuario
@@ -122,8 +152,11 @@ def actualizar(id_usuario, nombre, email, telefono, rol, nueva_password=None):
 
 @transaction.atomic
 def actualizar_perfil(usuario, nombre, apellido, email, telefono, nueva_password=None):
+    email_cambio = usuario.email.lower() != email.lower()
     if Usuario.objects.filter(email__iexact=email).exclude(pk=usuario.pk).exists():
         raise BusinessError("Ya existe otra cuenta con ese correo.")
+    if email_cambio:
+        EmailAddress.objects.filter(user=usuario, primary=True).update(primary=False)
     usuario.name = f"{nombre} {apellido}".strip()
     usuario.apellido = apellido
     usuario.email = email
@@ -131,6 +164,15 @@ def actualizar_perfil(usuario, nombre, apellido, email, telefono, nueva_password
     if nueva_password:
         usuario.set_password(nueva_password)
     usuario.save()
+    if email_cambio:
+        correo, creado = EmailAddress.objects.get_or_create(
+            user=usuario,
+            email=email.lower(),
+            defaults={"primary": True, "verified": False},
+        )
+        if not creado and not correo.primary:
+            correo.primary = True
+            correo.save(update_fields=["primary"])
     return usuario
 
 

@@ -10,6 +10,7 @@ for panel in ("admin", "empleado"):
         path(f"{panel}/doctores/nuevo", v.doctor_crear, k),
         path(f"{panel}/doctores/<int:id_doctor>/editar", v.doctor_editar, k),
         path(f"{panel}/doctores/<int:id_doctor>/eliminar", v.doctor_eliminar, k),
+        path(f"{panel}/doctores/<int:id_doctor>/reenviar-verificacion", v.doctor_verificacion_reenviar, k),
         path(f"{panel}/citas", v.citas_lista, k),
         path(f"{panel}/citas/calendario", v.citas_calendario, k),
         path(f"{panel}/citas/reporte/<str:formato>", v.citas_reporte, k),
@@ -24,6 +25,7 @@ for panel in ("admin", "empleado"):
         path(f"{panel}/historial-citas/reporte/<str:formato>", v.historial_reporte, k),
     ]
 urlpatterns += [
+    path("doctor/verificar-email/<str:token>", v.doctor_verificar_email, name="doctor_verificar_email"),
     path("cliente/citas", v.cliente_citas),
     path("cliente/citas/calendario", v.citas_calendario, {"panel": "cliente"}),
     path("cliente/citas/reporte/<str:formato>", v.cliente_reporte),

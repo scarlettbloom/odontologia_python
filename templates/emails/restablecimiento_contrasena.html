@@ -1,0 +1,7 @@
+{% extends "emails/base.html" %}
+{% block contenido %}
+<h2 style="margin-top:0;">Restablece tu contraseña</h2>
+<p>Hola {{ nombre }}. Recibimos una solicitud para cambiar la contraseña de tu cuenta.</p>
+<p><a href="{{ password_url }}">Crear una contraseña nueva</a></p>
+<p>Este enlace es de un solo uso y vence en 24 horas. Si no solicitaste el cambio, ignora este correo.</p>
+{% endblock %}

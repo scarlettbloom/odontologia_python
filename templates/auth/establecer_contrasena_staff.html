@@ -1,0 +1,32 @@
+{% extends "auth_base.html" %}
+{% block title %}Define tu contraseña{% endblock %}
+{% block content %}
+<br><br><br><br>
+<main>
+    <div class="login-container">
+        {% if enlace_invalido %}
+            <h2>Enlace inválido o vencido</h2>
+            <p>Solicita un nuevo enlace desde la opción de restablecer contraseña en el inicio de sesión.</p>
+            <a href="/login">Volver a iniciar sesión</a>
+        {% else %}
+            <h2>Define tu contraseña</h2>
+            <p class="password-link-notice">Este enlace es personal, de un solo uso y vence en 24 horas.</p>
+            <form method="post">
+                {% csrf_token %}
+                <label for="{{ form.password1.id_for_label }}">Nueva contraseña</label>
+                {{ form.password1 }}
+                {% for error in form.password1.errors %}
+                    <div class="form-alert form-alert-error" role="alert">{{ error }}</div>
+                {% endfor %}
+
+                <label for="{{ form.password2.id_for_label }}">Confirmar contraseña</label>
+                {{ form.password2 }}
+                {% for error in form.password2.errors %}
+                    <div class="form-alert form-alert-error" role="alert">{{ error }}</div>
+                {% endfor %}
+                <button type="submit">Guardar contraseña</button>
+            </form>
+        {% endif %}
+    </div>
+</main>
+{% endblock %}

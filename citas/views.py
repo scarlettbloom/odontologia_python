@@ -3,9 +3,11 @@ import calendar
 from functools import wraps
 from datetime import datetime, time, timedelta
 
+from django.core import signing
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_http_methods, require_POST
 
 from accounts.models import Cliente, Rol
 from core import reportes
@@ -42,7 +44,10 @@ def _filtros(g):
 
 
 def _clientes():
-    return sorted(Cliente.objects.select_related("usuario").filter(usuario__isnull=False), key=lambda c: c.usuario.name)
+    return sorted(
+        Cliente.objects.select_related("usuario").filter(usuario__rol=Rol.CLIENTE),
+        key=lambda c: c.usuario.name,
+    )
 
 
 def _ctx_panel(request, panel, citas, cita_editar=None):
@@ -301,16 +306,19 @@ def doctores_lista(request, panel):
     if request.method == "POST":
         p = request.POST
         try:
-            services.crear_doctor(
+            doctor = services.crear_doctor(
                 nombre=p.get("nombre"),
                 apellido=p.get("apellido"),
                 email=p.get("email"),
                 telefono=p.get("telefono") or None,
                 especialidad=p.get("especialidad") or None,
                 numero_colegiado=p.get("numero_colegiado") or None,
-                activo=p.get("activo") != "off"
+                activo=p.get("activo") != "off",
             )
-            flash_ok(request, "Doctor creado correctamente.")
+            if services.reenviar_verificacion_doctor(doctor.pk, request):
+                flash_ok(request, "Doctor creado. Se envió un enlace de verificación a su correo.")
+            else:
+                flash_error(request, "Doctor creado, pero no se pudo enviar el enlace de verificación.")
         except BusinessError as e:
             flash_error(request, str(e))
         return redirect(f"/{panel}/doctores")
@@ -325,16 +333,19 @@ def doctor_crear(request, panel):
     if request.method == "POST":
         p = request.POST
         try:
-            services.crear_doctor(
+            doctor = services.crear_doctor(
                 nombre=p.get("nombre"),
                 apellido=p.get("apellido"),
                 email=p.get("email"),
                 telefono=p.get("telefono") or None,
                 especialidad=p.get("especialidad") or None,
                 numero_colegiado=p.get("numero_colegiado") or None,
-                activo=p.get("activo") != "off"
+                activo=p.get("activo") != "off",
             )
-            flash_ok(request, "Doctor creado correctamente.")
+            if services.reenviar_verificacion_doctor(doctor.pk, request):
+                flash_ok(request, "Doctor creado. Se envió un enlace de verificación a su correo.")
+            else:
+                flash_error(request, "Doctor creado, pero no se pudo enviar el enlace de verificación.")
         except BusinessError as e:
             flash_error(request, str(e))
         return redirect(f"/{panel}/doctores")
@@ -349,7 +360,8 @@ def doctor_editar(request, panel, id_doctor):
     if request.method == "POST":
         p = request.POST
         try:
-            services.actualizar_doctor(
+            email_cambio = doctor.email.lower() != (p.get("email") or "").strip().lower()
+            doctor = services.actualizar_doctor(
                 id_doctor,
                 nombre=p.get("nombre"),
                 apellido=p.get("apellido"),
@@ -357,9 +369,15 @@ def doctor_editar(request, panel, id_doctor):
                 telefono=p.get("telefono") or None,
                 especialidad=p.get("especialidad") or None,
                 numero_colegiado=p.get("numero_colegiado") or None,
-                activo=p.get("activo") == "on"
+                activo=p.get("activo") == "on",
             )
-            flash_ok(request, "Doctor actualizado correctamente.")
+            if email_cambio or not doctor.email_verificado:
+                if services.reenviar_verificacion_doctor(doctor.pk, request):
+                    flash_ok(request, "Doctor actualizado. Se envió un enlace de verificación a su correo.")
+                else:
+                    flash_error(request, "Doctor actualizado, pero no se pudo enviar el correo.")
+            else:
+                flash_ok(request, "Doctor actualizado correctamente.")
         except BusinessError as e:
             flash_error(request, str(e))
         return redirect(f"/{panel}/doctores")
@@ -377,6 +395,75 @@ def doctor_eliminar(request, panel, id_doctor):
         except BusinessError as e:
             flash_error(request, str(e))
     return redirect(f"/{panel}/doctores")
+
+
+@por_panel
+@require_POST
+def doctor_verificacion_reenviar(request, panel, id_doctor):
+    resultado = services.reenviar_verificacion_doctor(id_doctor, request)
+    if resultado is None:
+        flash_ok(request, "El correo del doctor ya está verificado y la bienvenida fue enviada.")
+    elif resultado:
+        doctor = services.obtener_doctor(id_doctor)
+        if doctor.email_verificado:
+            doctor.bienvenida_enviada = True
+            doctor.save(update_fields=["bienvenida_enviada", "updated_at"])
+            flash_ok(request, "Se reenvió la bienvenida al doctor.")
+        else:
+            flash_ok(request, "Se envió un nuevo enlace de verificación al correo del doctor.")
+    else:
+        flash_error(request, "No se pudo enviar el correo. Revisa la configuración del servicio de correo.")
+    return redirect(f"/{panel}/doctores")
+
+
+@require_http_methods(["GET", "POST"])
+def doctor_verificar_email(request, token):
+    try:
+        datos = signing.loads(
+            token,
+            salt="citas.verificar_email_doctor",
+            max_age=7 * 24 * 60 * 60,
+        )
+        doctor = Doctor.objects.get(pk=datos["doctor_id"], email=datos["email"])
+    except (signing.BadSignature, KeyError, TypeError, ValueError, Doctor.DoesNotExist):
+        return render(
+            request,
+            "citas/verificacion_doctor.html",
+            {
+                "verificado": False,
+                "mensaje": "El enlace de verificación no es válido o ya venció. Solicita uno nuevo al consultorio.",
+            },
+            status=400,
+        )
+
+    if request.method == "GET":
+        return render(
+            request,
+            "citas/verificacion_doctor.html",
+            {
+                "confirmar": True,
+                "token": token,
+                "mensaje": f"Confirma que {doctor.email} te pertenece para recibir notificaciones de citas.",
+            },
+        )
+
+    if not doctor.email_verificado:
+        doctor.email_verificado = True
+        doctor.save(update_fields=["email_verificado", "updated_at"])
+    if not doctor.bienvenida_enviada:
+        from core.emails import enviar_bienvenida_doctor
+
+        if enviar_bienvenida_doctor(doctor):
+            doctor.bienvenida_enviada = True
+            doctor.save(update_fields=["bienvenida_enviada", "updated_at"])
+    return render(
+        request,
+        "citas/verificacion_doctor.html",
+        {
+            "verificado": True,
+            "mensaje": "Correo verificado correctamente. Recibirás los avisos de tus citas asignadas.",
+        },
+    )
 
 
 # ── Portal del cliente ──────────────────────────────────────────────
