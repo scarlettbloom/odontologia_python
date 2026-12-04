@@ -4,6 +4,7 @@ Reglas: 1) no fechas pasadas, 2) dentro del horario laboral, 3) sin solapamiento
 """
 
 from datetime import datetime, time, timedelta
+import re
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -172,11 +173,11 @@ def _cliente(id_cliente):
         raise BusinessError("Cliente no encontrado.")
 
 
-def _doctor(id_doctor):
+def _doctor(id_doctor, permitir_inactivo=False):
     """Obtiene un doctor por ID, validando que exista y esté activo."""
     try:
         doctor = Doctor.objects.get(pk=id_doctor)
-        if not doctor.activo:
+        if not doctor.activo and not permitir_inactivo:
             raise BusinessError("El doctor seleccionado no está activo.")
         return doctor
     except Doctor.DoesNotExist:
@@ -188,6 +189,8 @@ def _doctor(id_doctor):
 def agendar(fecha_entrada, id_servicio, id_cliente, estado=None, id_doctor=None):
     _bloquear_dia(fecha_entrada)
     doctor = _doctor(id_doctor)
+    if not doctor.servicios.filter(pk=id_servicio).exists():
+        raise BusinessError("El doctor seleccionado no atiende el servicio indicado.")
     salida = calcular_fecha_salida(fecha_entrada)
     validar_reglas_agenda(fecha_entrada, salida, None, doctor.pk)
     cliente = _cliente(id_cliente)
@@ -226,7 +229,7 @@ def actualizar(id_cita, fecha_entrada, id_servicio, id_cliente, estado, id_docto
     with transaction.atomic():
         _bloquear_dia(fecha_entrada)
         cita = obtener(id_cita)
-        doctor = _doctor(id_doctor)
+        doctor = _doctor(id_doctor, permitir_inactivo=(id_doctor == cita.doctor_id))
         anterior = cita.estado
         salida = calcular_fecha_salida(fecha_entrada)
         validar_reglas_agenda(fecha_entrada, salida, id_cita, doctor.pk)
@@ -268,7 +271,7 @@ def actualizar_como_cliente(id_cita, fecha_entrada, id_servicio, usuario_id, id_
     _bloquear_dia(fecha_entrada)
     cita = obtener(id_cita)
     validar_propietario(cita, usuario_id)
-    doctor = _doctor(id_doctor)
+    doctor = _doctor(id_doctor, permitir_inactivo=(id_doctor == cita.doctor_id))
     salida = calcular_fecha_salida(fecha_entrada)
     validar_reglas_agenda(fecha_entrada, salida, id_cita, doctor.pk)
     cita.fecha_entrada, cita.fecha_salida = fecha_entrada, salida
@@ -319,7 +322,7 @@ def listar_doctores(activos=True):
     qs = Doctor.objects.all()
     if activos:
         qs = qs.filter(activo=True)
-    return qs.order_by("apellido", "nombre")
+    return qs.exclude(email="doctor-historico@local.invalid").order_by("apellido", "nombre")
 
 
 def obtener_doctor(id_doctor):
@@ -344,48 +347,63 @@ def reenviar_verificacion_doctor(id_doctor, request):
 
 
 @transaction.atomic
+<<<<<<< HEAD
 def crear_doctor(
     nombre, apellido, email, telefono=None, especialidad=None, numero_colegiado=None, activo=True
 ):
+=======
+def crear_doctor(nombre, apellido, email, telefono=None, servicio_ids=(), rethus=None, activo=True):
+>>>>>>> bbbef916a93cdcd827f871ee7d04d9e5a735a0d6
     """Crea un nuevo doctor."""
     nombre = (nombre or "").strip()
     apellido = (apellido or "").strip()
     email = (email or "").strip().lower()
+    nombre, apellido, telefono, servicio_ids, rethus = _validar_datos_doctor(
+        nombre, apellido, telefono, servicio_ids, rethus
+    )
     if not nombre or not apellido or not email:
         raise BusinessError("Nombre, apellido y correo son obligatorios.")
     if Doctor.objects.filter(email=email).exists():
         raise BusinessError("Ya existe un doctor con ese email.")
-    if numero_colegiado and Doctor.objects.filter(numero_colegiado=numero_colegiado).exists():
-        raise BusinessError("Ya existe un doctor con ese número de colegiado.")
     doctor = Doctor(
         nombre=nombre,
         apellido=apellido,
         email=email,
         telefono=telefono,
-        especialidad=especialidad,
-        numero_colegiado=numero_colegiado,
+        rethus=rethus,
         activo=activo,
     )
     doctor.save()
+    doctor.servicios.set(servicio_ids)
     return doctor
 
 
 @transaction.atomic
+<<<<<<< HEAD
 def actualizar_doctor(
     id_doctor, nombre, apellido, email, telefono=None, especialidad=None, numero_colegiado=None, activo=True
 ):
+=======
+def actualizar_doctor(id_doctor, nombre, apellido, email, telefono=None, servicio_ids=(), rethus=None, activo=True):
+>>>>>>> bbbef916a93cdcd827f871ee7d04d9e5a735a0d6
     """Actualiza un doctor existente."""
     doctor = obtener_doctor(id_doctor)
     nombre = (nombre or "").strip()
     apellido = (apellido or "").strip()
     email = (email or "").strip().lower()
+    nombre, apellido, telefono, servicio_ids, rethus = _validar_datos_doctor(
+        nombre, apellido, telefono, servicio_ids, rethus, id_doctor
+    )
     if not nombre or not apellido or not email:
         raise BusinessError("Nombre, apellido y correo son obligatorios.")
     if Doctor.objects.filter(email=email).exclude(pk=id_doctor).exists():
         raise BusinessError("Ya existe otro doctor con ese email.")
+<<<<<<< HEAD
     if numero_colegiado and Doctor.objects.filter(numero_colegiado=numero_colegiado).exclude(pk=id_doctor).exists():
         raise BusinessError("Ya existe otro doctor con ese número de colegiado.")
     email_cambio = doctor.email.lower() != email.lower()
+=======
+>>>>>>> bbbef916a93cdcd827f871ee7d04d9e5a735a0d6
     doctor.nombre = nombre
     doctor.apellido = apellido
     doctor.email = email
@@ -393,10 +411,44 @@ def actualizar_doctor(
         doctor.email_verificado = False
         doctor.bienvenida_enviada = False
     doctor.telefono = telefono
-    doctor.especialidad = especialidad
-    doctor.numero_colegiado = numero_colegiado
+    doctor.rethus = rethus
     doctor.activo = activo
     doctor.save()
+    doctor.servicios.set(servicio_ids)
+    return doctor
+
+
+def _validar_datos_doctor(nombre, apellido, telefono, servicio_ids, rethus, id_doctor=None):
+    nombre = (nombre or "").strip()
+    apellido = (apellido or "").strip()
+    telefono = (telefono or "").strip()
+    patron_nombre = r"[^\W\d_]+(?:[ '\u2019-][^\W\d_]+)*"
+    if not re.fullmatch(patron_nombre, nombre, re.UNICODE):
+        raise BusinessError("El nombre solo puede contener letras, espacios, guiones o apóstrofes.")
+    if not re.fullmatch(patron_nombre, apellido, re.UNICODE):
+        raise BusinessError("El apellido solo puede contener letras, espacios, guiones o apóstrofes.")
+    if telefono and not re.fullmatch(r"\+?[0-9][0-9\s()-]{5,19}", telefono):
+        raise BusinessError("El teléfono debe contener solo números y símbolos telefónicos.")
+    try:
+        ids = list(dict.fromkeys(int(value) for value in servicio_ids if str(value).strip()))
+    except (TypeError, ValueError):
+        raise BusinessError("Selecciona servicios válidos para el doctor.")
+    if not ids:
+        raise BusinessError("Selecciona al menos un servicio para el doctor.")
+    if Servicio.objects.filter(pk__in=ids).count() != len(ids):
+        raise BusinessError("Uno de los servicios seleccionados ya no existe.")
+    rethus = (rethus or "").strip() or None
+    qs = Doctor.objects.filter(rethus=rethus).exclude(pk=id_doctor) if rethus else Doctor.objects.none()
+    if qs.exists():
+        raise BusinessError("Ya existe un doctor con ese número de ReTHUS.")
+    return nombre, apellido, telefono or None, ids, rethus
+
+
+@transaction.atomic
+def cambiar_estado_doctor(id_doctor):
+    doctor = obtener_doctor(id_doctor)
+    doctor.activo = not doctor.activo
+    doctor.save(update_fields=["activo"])
     return doctor
 
 
@@ -404,8 +456,17 @@ def actualizar_doctor(
 def eliminar_doctor(id_doctor):
     """Elimina un doctor si no tiene citas asociadas."""
     doctor = obtener_doctor(id_doctor)
-    if Cita.objects.filter(doctor=doctor).exists():
-        raise BusinessError("No se puede eliminar el doctor porque tiene citas asociadas.")
+    if doctor.email == "doctor-historico@local.invalid":
+        raise BusinessError("El registro histórico del sistema no se puede eliminar.")
+    relacionadas = Cita.objects.filter(doctor=doctor)
+    if relacionadas.exclude(estado=EstadoCita.CANCELADA).exists():
+        raise BusinessError("No se puede eliminar: primero cancela o elimina todas las citas activas o atendidas de este doctor.")
+    if relacionadas.exists():
+        historico, _ = Doctor.objects.get_or_create(
+            email="doctor-historico@local.invalid",
+            defaults={"nombre": "Doctor", "apellido": "histórico (sin asignar)", "activo": False},
+        )
+        relacionadas.update(doctor=historico)
     doctor.delete()
 
 

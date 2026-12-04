@@ -35,10 +35,12 @@
       <button type="button" data-sugerencia="Cancelar la acción actual" title="Detiene lo que Claudio está haciendo ahora, sin modificar citas">Cancelar</button>
       {% if user.rol == "administrador" or user.rol == "empleado" %}
       <button type="button" data-sugerencia="¿Qué servicios ofrecen?">Servicios</button>
+      <button type="button" data-sugerencia="Ver doctores y los servicios que atienden">Doctores y servicios</button>
       <button type="button" data-sugerencia="Guía para usar el chatbot">Guía</button>
       <button type="button" data-sugerencia="¿Cuál es el horario y contacto?">Contacto</button>
       {% else %}
       <button type="button" data-sugerencia="¿Qué servicios ofrecen?">Servicios</button>
+      <button type="button" data-sugerencia="Ver doctores y los servicios que atienden">Doctores y servicios</button>
       <button type="button" data-sugerencia="Ver mis citas">Mis citas</button>
       <button type="button" data-sugerencia="Guía para usar el chatbot">Guía</button>
       <button type="button" data-sugerencia="¿Cuál es el horario y contacto?">Contacto</button>
