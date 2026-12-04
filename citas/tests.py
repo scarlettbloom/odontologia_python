@@ -261,6 +261,23 @@ class DoctoresPanelTests(TestCase):
             services.crear_doctor("Ana2", "Pérez", "ana2@example.com", servicio_ids=[self.servicio.pk])
         with self.assertRaisesMessage(BusinessError, "teléfono debe contener solo números"):
             services.crear_doctor("Luis", "Pérez", "luis@example.com", telefono="abc123", servicio_ids=[self.servicio.pk])
+        with self.assertRaisesMessage(BusinessError, "no puede tener más de 10 dígitos"):
+            services.crear_doctor("Luis", "Pérez", "luis2@example.com", telefono="30012345678", servicio_ids=[self.servicio.pk])
+        doctor = services.crear_doctor(
+            "Luis", "Pérez", "luis3@example.com", telefono="3001234567", servicio_ids=[self.servicio.pk],
+        )
+        self.assertEqual(doctor.telefono, "3001234567")
+
+    def test_crear_doctor_guarda_explicitamente_el_estado_de_verificacion(self):
+        respuesta = self.client.post("/admin/doctores/nuevo", {
+            "nombre": "Carlos", "apellido": "Gómez", "email": "carlos@example.com",
+            "telefono": "3001234567", "servicios": [str(self.servicio.pk)],
+        })
+        self.assertEqual(respuesta.status_code, 302)
+        doctor = Doctor.objects.get(email="carlos@example.com")
+        self.assertFalse(doctor.email_verificado)
+        self.assertFalse(doctor.bienvenida_enviada)
+        self.assertQuerySetEqual(doctor.servicios.all(), [self.servicio], transform=lambda servicio: servicio)
 
     def test_se_puede_desactivar_reactivar_y_seguir_viendolo_en_la_lista(self):
         url = f"/admin/doctores/{self.doctor.pk}/estado"

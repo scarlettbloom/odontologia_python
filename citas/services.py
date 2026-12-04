@@ -366,6 +366,8 @@ def crear_doctor(nombre, apellido, email, telefono=None, servicio_ids=(), rethus
         telefono=telefono,
         rethus=rethus,
         activo=activo,
+        email_verificado=False,
+        bienvenida_enviada=False,
     )
     doctor.save()
     doctor.servicios.set(servicio_ids)
@@ -386,8 +388,6 @@ def actualizar_doctor(id_doctor, nombre, apellido, email, telefono=None, servici
         raise BusinessError("Nombre, apellido y correo son obligatorios.")
     if Doctor.objects.filter(email=email).exclude(pk=id_doctor).exists():
         raise BusinessError("Ya existe otro doctor con ese email.")
-    if numero_colegiado and Doctor.objects.filter(numero_colegiado=numero_colegiado).exclude(pk=id_doctor).exists():
-        raise BusinessError("Ya existe otro doctor con ese número de colegiado.")
     email_cambio = doctor.email.lower() != email.lower()
     doctor.nombre = nombre
     doctor.apellido = apellido
@@ -414,6 +414,8 @@ def _validar_datos_doctor(nombre, apellido, telefono, servicio_ids, rethus, id_d
         raise BusinessError("El apellido solo puede contener letras, espacios, guiones o apóstrofes.")
     if telefono and not re.fullmatch(r"\+?[0-9][0-9\s()-]{5,19}", telefono):
         raise BusinessError("El teléfono debe contener solo números y símbolos telefónicos.")
+    if len(re.sub(r"\D", "", telefono)) > 10:
+        raise BusinessError("El teléfono del doctor no puede tener más de 10 dígitos.")
     try:
         ids = list(dict.fromkeys(int(value) for value in servicio_ids if str(value).strip()))
     except (TypeError, ValueError):
@@ -449,7 +451,10 @@ def eliminar_doctor(id_doctor):
     if relacionadas.exists():
         historico, _ = Doctor.objects.get_or_create(
             email="doctor-historico@local.invalid",
-            defaults={"nombre": "Doctor", "apellido": "histórico (sin asignar)", "activo": False},
+            defaults={
+                "nombre": "Doctor", "apellido": "histórico (sin asignar)", "activo": False,
+                "email_verificado": False, "bienvenida_enviada": False,
+            },
         )
         relacionadas.update(doctor=historico)
     doctor.delete()

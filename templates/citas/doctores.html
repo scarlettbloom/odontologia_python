@@ -67,7 +67,15 @@ document.querySelectorAll('input[name="nombre"], input[name="apellido"]').forEac
 });
 document.querySelectorAll('input[name="telefono"]').forEach(function (campo) {
   campo.addEventListener('input', function () {
-    campo.value = campo.value.replace(/[^0-9+()\s-]/g, '');
+    var digitos = 0;
+    campo.value = Array.from(campo.value).filter(function (caracter) {
+      if (/[0-9]/.test(caracter)) {
+        if (digitos >= 10) return false;
+        digitos += 1;
+        return true;
+      }
+      return /[+()\s-]/.test(caracter);
+    }).join('');
   });
 });
 </script>

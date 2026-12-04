@@ -318,29 +318,7 @@ def _render_doctores(request, panel, doctor=None, abrir_crear=False, form_data=N
 
 @por_panel
 def doctores_lista(request, panel):
-    if request.method == "POST":
-        p = request.POST
-        try:
-            doctor = services.crear_doctor(
-                nombre=p.get("nombre"),
-                apellido=p.get("apellido"),
-                email=p.get("email"),
-                telefono=p.get("telefono") or None,
-                especialidad=p.get("especialidad") or None,
-                numero_colegiado=p.get("numero_colegiado") or None,
-                activo=p.get("activo") != "off",
-            )
-            if services.reenviar_verificacion_doctor(doctor.pk, request):
-                flash_ok(request, "Doctor creado. Se envió un enlace de verificación a su correo.")
-            else:
-                flash_error(request, "Doctor creado, pero no se pudo enviar el enlace de verificación.")
-        except BusinessError as e:
-            flash_error(request, str(e))
-        return redirect(f"/{panel}/doctores")
-    doctores = services.listar_doctores()
-    return render(request, "citas/doctores.html", {
-        "doctores": doctores, "panel": panel, "base_url": f"/{panel}/doctores", "f": request.GET
-    })
+    return _render_doctores(request, panel)
 
 
 @por_panel
