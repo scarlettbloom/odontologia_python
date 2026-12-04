@@ -347,13 +347,7 @@ def reenviar_verificacion_doctor(id_doctor, request):
 
 
 @transaction.atomic
-<<<<<<< HEAD
-def crear_doctor(
-    nombre, apellido, email, telefono=None, especialidad=None, numero_colegiado=None, activo=True
-):
-=======
 def crear_doctor(nombre, apellido, email, telefono=None, servicio_ids=(), rethus=None, activo=True):
->>>>>>> bbbef916a93cdcd827f871ee7d04d9e5a735a0d6
     """Crea un nuevo doctor."""
     nombre = (nombre or "").strip()
     apellido = (apellido or "").strip()
@@ -379,13 +373,7 @@ def crear_doctor(nombre, apellido, email, telefono=None, servicio_ids=(), rethus
 
 
 @transaction.atomic
-<<<<<<< HEAD
-def actualizar_doctor(
-    id_doctor, nombre, apellido, email, telefono=None, especialidad=None, numero_colegiado=None, activo=True
-):
-=======
 def actualizar_doctor(id_doctor, nombre, apellido, email, telefono=None, servicio_ids=(), rethus=None, activo=True):
->>>>>>> bbbef916a93cdcd827f871ee7d04d9e5a735a0d6
     """Actualiza un doctor existente."""
     doctor = obtener_doctor(id_doctor)
     nombre = (nombre or "").strip()
@@ -398,12 +386,9 @@ def actualizar_doctor(id_doctor, nombre, apellido, email, telefono=None, servici
         raise BusinessError("Nombre, apellido y correo son obligatorios.")
     if Doctor.objects.filter(email=email).exclude(pk=id_doctor).exists():
         raise BusinessError("Ya existe otro doctor con ese email.")
-<<<<<<< HEAD
     if numero_colegiado and Doctor.objects.filter(numero_colegiado=numero_colegiado).exclude(pk=id_doctor).exists():
         raise BusinessError("Ya existe otro doctor con ese número de colegiado.")
     email_cambio = doctor.email.lower() != email.lower()
-=======
->>>>>>> bbbef916a93cdcd827f871ee7d04d9e5a735a0d6
     doctor.nombre = nombre
     doctor.apellido = apellido
     doctor.email = email
