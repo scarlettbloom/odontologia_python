@@ -308,9 +308,15 @@ def _render_doctores(request, panel, doctor=None, abrir_crear=False, form_data=N
         else list(doctor.servicios.values_list("pk", flat=True)) if doctor else []
     )
     return render(request, "citas/doctores.html", {
-        "doctores": services.listar_doctores(activos=False).prefetch_related("servicios"),
+        "doctores": services.buscar_doctores(
+            search=request.GET.get("search", ""),
+            servicio_id=parse_entero(request.GET.get("servicioId")),
+            activo=request.GET.get("activo", ""),
+            verificado=request.GET.get("verificado", ""),
+        ),
         "servicios_disponibles": Servicio.objects.order_by("nombre"),
         "panel": panel, "base_url": f"/{panel}/doctores", "doctor_form": doctor,
+        "f": request.GET,
         "abrir_crear": abrir_crear, "form_data": form_data, "error_form": error,
         "selected_service_ids": [str(pk) for pk in selected_service_ids],
     })
@@ -319,6 +325,29 @@ def _render_doctores(request, panel, doctor=None, abrir_crear=False, form_data=N
 @por_panel
 def doctores_lista(request, panel):
     return _render_doctores(request, panel)
+
+
+def _filas_doctores(doctores):
+    return [[d.pk, d.nombre_completo, ", ".join(s.nombre for s in d.servicios.all()) or "Sin servicios",
+             d.email, d.telefono or "-", d.rethus or "-", "Activo" if d.activo else "Inactivo",
+             "Verificado" if d.email_verificado else "Pendiente"] for d in doctores]
+
+
+@por_panel
+def doctores_reporte(request, panel, formato):
+    doctores = services.buscar_doctores(
+        search=request.GET.get("search", ""), servicio_id=parse_entero(request.GET.get("servicioId")),
+        activo=request.GET.get("activo", ""), verificado=request.GET.get("verificado", ""),
+    )
+    g = request.GET
+    return reportes.respuesta_reporte(
+        formato, "Reporte de doctores",
+        ["ID", "Doctor", "Servicios", "Correo", "Teléfono", "ReTHUS", "Estado", "Verificación"],
+        _filas_doctores(doctores),
+        reportes.filtros(Búsqueda=g.get("search"), Servicio=g.get("servicioId"),
+                         Estado=g.get("activo"), Verificación=g.get("verificado")),
+        "doctores",
+    )
 
 
 @por_panel

@@ -325,6 +325,25 @@ def listar_doctores(activos=True):
     return qs.exclude(email="doctor-historico@local.invalid").order_by("apellido", "nombre")
 
 
+def buscar_doctores(search="", servicio_id=None, activo=None, verificado=None):
+    """Filtra el listado de doctores por texto, servicio, estado y correo verificado."""
+    qs = listar_doctores(activos=False).prefetch_related("servicios")
+    search = (search or "").strip()
+    if search:
+        qs = qs.filter(
+            Q(nombre__icontains=search) | Q(apellido__icontains=search)
+            | Q(email__icontains=search) | Q(telefono__icontains=search)
+            | Q(rethus__icontains=search)
+        )
+    if servicio_id:
+        qs = qs.filter(servicios__pk=servicio_id)
+    if activo in ("true", "false"):
+        qs = qs.filter(activo=(activo == "true"))
+    if verificado in ("true", "false"):
+        qs = qs.filter(email_verificado=(verificado == "true"))
+    return qs.distinct().order_by("apellido", "nombre")
+
+
 def obtener_doctor(id_doctor):
     """Obtiene un doctor por ID."""
     return get_object_or_404(Doctor, pk=id_doctor)
